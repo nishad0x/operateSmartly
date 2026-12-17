@@ -25,7 +25,7 @@ const SETUP_SERVICE_TYPES = [
   'Consulting',
   'Other'
 ];
-const SETUP_TEAM_MEMBERS = ['Sonu Kumar', 'Hari Haran', 'Team Member'];
+const SETUP_TEAM_MEMBERS = ['Nishad'];
 const SETUP_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP'];
 const SETUP_YES_NO = ['Yes', 'No'];
 const SETUP_PAYMENT_STATUSES = ['Pending', 'Partial', 'Paid', 'Overdue', 'Cancelled'];
@@ -303,10 +303,8 @@ function seedClientsIfEmpty_(sheet) {
   if (sheet.getLastRow() > 1) return;
   var today = formatSetupDate_(0);
   var rows = [
-    ['CLI-1001', 'Rohan Mehta', 'Verge Logistics', 'rohan@vergelogistics.example', '+91 98765 43210', 'Gurugram, IST', 'Active', 'Website', 'Weekly sprint demos on Thursdays.', today],
-    ['CLI-1002', 'Elena Vance', 'Looma Studio', 'elena@looma.example', '+1 415 555 0192', 'San Francisco, PST', 'Active', 'Referral', 'Website + AI Search visibility.', today],
-    ['CLI-1003', 'Kabir Gill', 'KisanFresh Organics', 'kabir@kisanfresh.example', '+91 98150 11223', 'Chandigarh, IST', 'Lead', 'WhatsApp', 'Interested in D2C online store.', today],
-    ['CLI-1004', 'Ananya Rao', 'Noor Skincare', 'ananya@noorskincare.example', '+91 98201 55443', 'Mumbai, IST', 'Active', 'Instagram', 'Monthly social growth retainer.', today]
+    ['CLI-1001', 'Aarav Sharma', 'Studio Kinetix', 'aarav@studiokinetix.example', '+91 98765 43210', 'Bengaluru, IST', 'Active', 'Referral', 'First retainer client — weekly sync on Fridays.', today],
+    ['CLI-1002', 'Maya Lin', 'Vela Digital', 'maya@veladigital.example', '+1 415 555 0148', 'San Francisco, PST', 'Lead', 'Website', 'Interested in product site + AI workflow automation.', today]
   ];
   sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
 }
@@ -315,12 +313,9 @@ function seedJobsIfEmpty_(sheet) {
   if (sheet.getLastRow() > 1) return;
   var today = formatSetupDate_(0);
   var rows = [
-    ['JOB-1001', 'CLI-1003', 'KisanFresh Organics', 'D2C Storefront & Dropshipping Setup', 'Online Stores', 'Enquiry', 'Hari Haran', 'INR', 75000, 'No', 'No', formatSetupDate_(3), formatSetupDate_(24), '', 'Scoping call requested via WhatsApp.', today],
-    ['JOB-1002', 'CLI-1001', 'Verge Logistics', 'AI Search Visibility (AEO & GEO) Audit', 'AI Search (AEO & GEO)', 'Quoted', 'Sonu Kumar', 'INR', 45000, 'No', 'No', formatSetupDate_(-1), formatSetupDate_(14), '', 'Written scope & fixed quote sent; follow up on approval.', today],
-    ['JOB-1003', 'CLI-1004', 'Noor Skincare', 'Monthly Short-Form Content Sprint', 'Social Media Growth', 'Confirmed', 'Hari Haran', 'INR', 60000, 'Yes', 'No', formatSetupDate_(-7), formatSetupDate_(-2), '', 'Kickoff assets delayed; follow up today.', today],
-    ['JOB-1004', 'CLI-1001', 'Verge Logistics', 'Failed Delivery Rescue AI Automation', 'AI Automations', 'In progress', 'Sonu Kumar', 'INR', 120000, 'Yes', 'Yes', formatSetupDate_(-10), formatSetupDate_(0), 'https://staging.example.com/rescueflow', 'Client requested retry logic rework before launch today.', today],
-    ['JOB-1005', 'CLI-1002', 'Looma Studio', 'Product-Led Marketing Website', 'Website Building', 'Delivered', 'Sonu Kumar', 'USD', 3500, 'Yes', 'No', formatSetupDate_(-21), formatSetupDate_(-1), 'https://looma.example.com', 'Launched on client domain; handover docs shared.', today],
-    ['JOB-1006', 'CLI-1002', 'Looma Studio', 'Initial Brand & UX Prototype', 'Website Building', 'Paid', 'Sonu Kumar', 'USD', 1500, 'Yes', 'No', formatSetupDate_(-40), formatSetupDate_(-25), 'https://looma.example.com', 'Completed and settled in full.', today]
+    ['JOB-1001', 'CLI-1001', 'Studio Kinetix', 'Website Redesign & AI Chat Setup', 'Website Building', 'In progress', 'Nishad', 'INR', 45000, 'Yes', 'No', formatSetupDate_(-5), formatSetupDate_(4), 'https://staging.example.com/kinetix', 'Home and pricing sections live on staging.', today],
+    ['JOB-1002', 'CLI-1001', 'Studio Kinetix', 'Lead Capture Automation Workflow', 'AI Automations', 'Delivered', 'Nishad', 'INR', 25000, 'Yes', 'No', formatSetupDate_(-14), formatSetupDate_(-2), 'https://kinetix.example.com', 'Handover complete; awaiting final payment.', today],
+    ['JOB-1003', 'CLI-1002', 'Vela Digital', 'AI Search Visibility (AEO) Sprint', 'AI Search (AEO & GEO)', 'Quoted', 'Nishad', 'USD', 1200, 'No', 'No', formatSetupDate_(-1), formatSetupDate_(12), '', 'Proposal shared yesterday — follow up tomorrow.', today]
   ];
   sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
 }
@@ -328,10 +323,8 @@ function seedJobsIfEmpty_(sheet) {
 function seedPaymentsIfEmpty_(sheet) {
   if (sheet.getLastRow() > 1) return;
   var rows = [
-    ['PAY-1001', 'JOB-1006', 'CLI-1002', '100% Prototype Scope', 'USD', 1500, 1500, '=IF(F2="","",MAX(0,N(F2)-N(G2)))', 'Paid', 'Wise', formatSetupDate_(-28), formatSetupDate_(-27), 'Settled in full.'],
-    ['PAY-1002', 'JOB-1004', 'CLI-1001', '50% Advance Deposit', 'INR', 60000, 60000, '=IF(F3="","",MAX(0,N(F3)-N(G3)))', 'Paid', 'UPI', formatSetupDate_(-9), formatSetupDate_(-9), 'UTR received on scope approval.'],
-    ['PAY-1003', 'JOB-1005', 'CLI-1002', '50% Final Delivery Milestone', 'USD', 1750, 0, '=IF(F4="","",MAX(0,N(F4)-N(G4)))', 'Pending', 'Bank Transfer', formatSetupDate_(5), '', 'Due within 7 days of launch.'],
-    ['PAY-1004', 'JOB-1003', 'CLI-1004', '50% Retainer Kickoff', 'INR', 30000, 15000, '=IF(F5="","",MAX(0,N(F5)-N(G5)))', 'Partial', 'UPI', formatSetupDate_(-1), '', 'First tranche received; remaining balance overdue.']
+    ['PAY-1001', 'JOB-1001', 'CLI-1001', '50% Kickoff Advance', 'INR', 22500, 22500, '=IF(F2="","",MAX(0,N(F2)-N(G2)))', 'Paid', 'UPI', formatSetupDate_(-5), formatSetupDate_(-5), 'Received via UPI.'],
+    ['PAY-1002', 'JOB-1002', 'CLI-1001', 'Final Delivery Settlement', 'INR', 25000, 0, '=IF(F3="","",MAX(0,N(F3)-N(G3)))', 'Pending', 'Bank Transfer', formatSetupDate_(-1), '', 'Follow up with invoice link.']
   ];
   sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
 }
@@ -339,16 +332,16 @@ function seedPaymentsIfEmpty_(sheet) {
 function seedSettingsIfEmpty_(sheet) {
   if (sheet.getLastRow() > 1) return;
   var rows = [
-    ['Organization Name', 'Nebulyx', 'Business name shown in app and invoices (change for any org)'],
-    ['Contact Email', 'hello@nebulyx.live', 'Primary studio or business email'],
-    ['Location', 'Chandigarh, India', 'Operating city or Remote / Worldwide'],
+    ['Organization Name', 'operateSmartly', 'Workspace name shown in app and payment summaries'],
+    ['Contact Email', 'nishad@operatesmartly.app', 'Primary operator email'],
+    ['Location', 'India', 'Operating city or Remote / Worldwide'],
     ['Primary Currency', 'INR', 'Default reporting currency (INR, USD, EUR, GBP)'],
     ['USD to INR Rate', '85', 'Exchange rate used to combine USD and INR KPIs'],
     ['Tax Label', 'GST', 'Label on invoices (e.g. GST, VAT, Tax)'],
     ['Default Tax %', '0', 'Default tax rate percentage (e.g. 0 or 18)'],
     ['Payment Terms (Days)', '7', 'Default days until payment due date'],
-    ['Service Types', SETUP_SERVICE_TYPES.join(', '), 'Editable list of services for your organization'],
-    ['Team Members', 'Sonu Kumar, Hari Haran', 'Comma-separated list of team members'],
+    ['Service Types', SETUP_SERVICE_TYPES.join(', '), 'Editable list of services offered'],
+    ['Team Members', 'Nishad', 'Comma-separated list of operators/team members'],
     ['Theme Mode', 'system', 'system, light, or dark'],
     ['App PIN', '', 'Optional 4-6 digit passcode (leave blank to disable)']
   ];

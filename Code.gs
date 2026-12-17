@@ -565,11 +565,11 @@ function initializeAppSheet(options) {
       ensureAppTab_(ss, tabs[i], APP_SCHEMA[tabs[i]]);
     }
 
-    var preset = options.preset || 'nebulyx';
+    var preset = options.preset || 'personal';
     var seedDemo = Boolean(options.seedDemo);
     var overwriteSettings = Boolean(options.overwriteSettings);
 
-    if (typeof setupOperationsSheet === 'function' && preset === 'nebulyx' && !options.studioName && !options.ownerName) {
+    if (!options.clearAllData && typeof setupOperationsSheet === 'function' && preset === 'personal' && !options.studioName && !options.ownerName) {
       if (overwriteSettings || (seedDemo && ss.getSheetByName('Jobs').getLastRow() <= 1)) {
         resetOperationsSheetWithDemo();
       } else {
@@ -585,7 +585,14 @@ function initializeAppSheet(options) {
         appendAppObjects_(settingsSheet, APP_SCHEMA.Settings, orgRows);
       }
 
-      if (seedDemo && ss.getSheetByName('Clients').getLastRow() <= 1 && ss.getSheetByName('Jobs').getLastRow() <= 1) {
+      if (options.clearAllData) {
+        ['Clients', 'Jobs', 'Payments'].forEach(function (tabName) {
+          var s = ss.getSheetByName(tabName);
+          if (s && s.getLastRow() > 1) {
+            s.getRange(2, 1, s.getLastRow() - 1, Math.max(1, s.getLastColumn())).clearContent();
+          }
+        });
+      } else if (seedDemo && ss.getSheetByName('Clients').getLastRow() <= 1 && ss.getSheetByName('Jobs').getLastRow() <= 1) {
         if (typeof seedClientsIfEmpty_ === 'function') {
           seedClientsIfEmpty_(ss.getSheetByName('Clients'));
           seedJobsIfEmpty_(ss.getSheetByName('Jobs'));
@@ -607,15 +614,15 @@ function initializeAppSheet(options) {
 }
 
 function buildOrgSettingsRows_(preset, opts) {
-  var isNeb = preset === 'nebulyx';
+  var isPersonal = preset === 'personal' || preset === 'nebulyx';
   var isCon = preset === 'consulting';
   var isAg = preset === 'agency';
   var orgName = String(opts.studioName || '').trim() ||
-    (isNeb ? 'Nebulyx' : isCon ? 'Apex Advisory' : isAg ? 'Studio Craft' : 'My Service Business');
-  var email = String(opts.studioEmail || '').trim() || (isNeb ? 'hello@nebulyx.live' : 'hello@example.com');
-  var cur = String(opts.primaryCurrency || '').trim() || (isNeb ? 'INR' : 'USD');
-  var owner = String(opts.ownerName || '').trim() || (isNeb ? 'Sonu Kumar, Hari Haran' : 'Owner');
-  var services = isNeb
+    (isPersonal ? 'operateSmartly' : isCon ? 'Apex Advisory' : isAg ? 'Studio Craft' : 'My Workspace');
+  var email = String(opts.studioEmail || '').trim() || (isPersonal ? 'nishad@operatesmartly.app' : 'hello@example.com');
+  var cur = String(opts.primaryCurrency || '').trim() || (isPersonal ? 'INR' : 'USD');
+  var owner = String(opts.ownerName || '').trim() || (isPersonal ? 'Nishad' : 'Owner');
+  var services = isPersonal
     ? 'Website Building, AI Automations, Social Media Growth, AI Search (AEO & GEO), Online Stores, Consulting'
     : isCon
     ? 'Diagnostic Audit, Strategy Sprint, Implementation, Advisory Retainer'
@@ -624,9 +631,9 @@ function buildOrgSettingsRows_(preset, opts) {
     : 'Core Service, Consultation, Retainer';
 
   return [
-    { Setting: 'Organization Name', Value: orgName, Description: 'Business name shown in app and payment summaries' },
-    { Setting: 'Contact Email', Value: email, Description: 'Primary studio or business email' },
-    { Setting: 'Location', Value: opts.studioLocation || (isNeb ? 'Chandigarh, India' : 'Remote / Worldwide'), Description: 'Operating city or Remote' },
+    { Setting: 'Organization Name', Value: orgName, Description: 'Workspace name shown in app and payment summaries' },
+    { Setting: 'Contact Email', Value: email, Description: 'Primary operator email' },
+    { Setting: 'Location', Value: opts.studioLocation || (isPersonal ? 'India' : 'Remote / Worldwide'), Description: 'Operating city or Remote' },
     { Setting: 'Primary Currency', Value: cur, Description: 'Default KPI reporting currency (INR, USD, EUR, GBP)' },
     { Setting: 'USD to INR Rate', Value: '85', Description: 'Exchange rate used to combine USD and INR KPIs' },
     { Setting: 'Tax Label', Value: cur === 'INR' ? 'GST' : 'Tax', Description: 'Label on payment summaries (GST, VAT, Tax)' },

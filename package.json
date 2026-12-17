@@ -1,0 +1,22 @@
+{
+  "name": "operatesmartly",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "operateSmartly — Minimal, Samsung-inspired operations platform for early-stage startups (React + Vite + Google Sheets).",
+  "scripts": {
+    "dev": "node ./node_modules/vite/bin/vite.js --port 5173",
+    "build": "node ./scripts/build.mjs",
+    "preview": "node ./node_modules/vite/bin/vite.js preview --port 4173"
+  },
+  "dependencies": {
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.11",
+    "vite-plugin-singlefile": "^2.0.3"
+  }
+}

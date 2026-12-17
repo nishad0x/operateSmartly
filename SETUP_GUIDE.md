@@ -1,56 +1,49 @@
-# operateSmartly — Setup & Reuse Guide
+# operateSmartly — Early-Stage Startup Guide
 
-**operateSmartly** is a minimal, mobile-first operations and management web app powered by **Google Sheets** and **Google Apps Script**—built so service businesses, digital studios, and agencies can run clients, jobs, and payments from one clean workspace without writing code.
+**operateSmartly** is Nishad’s minimal, Samsung-inspired operations platform built with **React + Vite** and backed by **Google Sheets** & **Google Apps Script**—trimmed strictly to what matters when you are starting out with your first 1–2 clients.
 
 ---
 
-## Files in This Project
+## Project Structure
 
-| File | Role |
+| File / Folder | Role |
 | :--- | :--- |
-| `Setup.gs` | One-click Sheet builder for `Clients`, `Jobs`, `Payments`, and `Settings` (headers, dropdowns, colors, sample data) |
-| `Code.gs` | Web App backend (reads/writes the 4 Sheet tabs, syncs client renames, and computes Home & workload metrics) |
-| `Index.html` | Self-contained app UI, light & dark Apple-inspired styling, and interactive script (works in Apps Script and browser preview) |
-| `appsscript.json` | Apps Script project manifest (V8 runtime) |
+| `src/` | Modern React + Vite application source (`App.jsx`, Samsung-minimal `app.css`, views, drawers, modals) |
+| `Index.html` | Auto-generated single-file production bundle (`npm run build`)—works directly in Google Apps Script and Live Server |
+| `Setup.gs` | Builds the 4 Google Sheet tabs (`Clients`, `Jobs`, `Payments`, `Settings`) with headers, dropdowns, and 2 starting clients |
+| `Code.gs` | Google Apps Script backend API reading/writing your 4 Sheet tabs |
+| `appsscript.json` | Apps Script V8 runtime manifest |
 
 ---
 
-## 5-Minute Setup (No Coding Required)
+## Local Development (React + Vite)
 
-### 1. Create Your Google Sheet
-1. Open [sheets.new](https://sheets.new) in your browser and name it (for example, **operateSmartly — Nebulyx**).
+```bash
+npm install
+npm run dev      # Opens live HMR workspace at http://localhost:5173
+npm run build    # Compiles single-file React bundle into Index.html
+```
 
-### 2. Add the Apps Script Files
-1. In your Google Sheet, click **Extensions → Apps Script**.
-2. Click `Code.gs`, replace its contents with [`Code.gs`](./Code.gs).
-3. Click **`+` → Script**, name it **`Setup`**, and paste [`Setup.gs`](./Setup.gs).
-4. Click **`+` → HTML**, name it **`Index`**, and paste [`Index.html`](./Index.html).
-5. Click **Save** (`Ctrl+S` / `Cmd+S`).
-
-### 3. Build the 4 Sheet Tabs (`Clients`, `Jobs`, `Payments`, `Settings`)
-1. In Apps Script’s top toolbar dropdown (next to **Debug**), select **`setupOperationsSheet`**.
-2. Click **Run** and approve the one-time Google permission prompt (*Review permissions → Choose account → Advanced → Go to [Project] → Allow*).
-3. Check your Google Sheet—all 4 tabs (`Clients`, `Jobs`, `Payments`, `Settings`) are created with frozen headers, dropdowns (`Enquiry`, `Quoted`, `Confirmed`, `In progress`, `Delivered`, `Paid`), `Rework` flags, and sample data. *(Refresh your Sheet once to see the **operateSmartly** menu in the top bar.)*
-
-### 4. Deploy as a Web App
-1. Click **Deploy → New deployment** → gear icon → **Web app**.
-2. Set **Execute as:** `Me`.
-3. Set **Who has access:** **Only myself**, **Anyone within [Your Organization]**, or **Anyone with Google account** (set an **App PIN** in `Settings` if sharing with personal Gmail accounts).
-4. Click **Deploy** and bookmark your Web App URL on phone or desktop.
+Opening `Index.html` directly (e.g. Live Server `http://localhost:5500`) also runs the full compiled React workspace using browser storage.
 
 ---
 
-## Key Capabilities in operateSmartly
+## Deploy with Google Sheets (5-Minute Setup)
 
-- **Home Command Center:** 4 plain-English KPIs (*Open jobs*, *Overdue jobs*, *Money due*, *Rework rate*), **Needs attention today** priority queue, **Team workload** breakdown, and skeleton loading / empty / error states.
-- **Jobs Pipeline:** Grouped by 6 stages (`Enquiry → Quoted → Confirmed → In progress → Delivered → Paid`) with **Grouped / Board** toggle, search, **Owner / Due Date / Sort** filters, inline stage mover, required field validation, confirmation before delete, and CSV export.
-- **Clients & Job History:** Each client card shows live job history, billing totals, WhatsApp/email links, and seamless **`+ Quick Add`** client creation from inside the Job form.
-- **Payments & Collections:** **Paid**, **Pending**, and **Overdue** summary cards, collection progress bar, one-tap **Record Payment**, copyable payment summaries, printable PDF view, and CSV export.
-- **Quick Jump (`⌘K` / `Ctrl+K`):** Jump directly to any job, client, or payment from anywhere in the app (`Esc` closes active overlays).
+1. Create a new sheet at [sheets.new](https://sheets.new).
+2. Open **Extensions → Apps Script**:
+   - Replace `Code.gs` with [`Code.gs`](./Code.gs).
+   - Add **`+` → Script** named **`Setup`** and paste [`Setup.gs`](./Setup.gs).
+   - Add **`+` → HTML** named **`Index`** and paste the compiled [`Index.html`](./Index.html).
+3. Run **`setupOperationsSheet`** once from Apps Script to build `Clients`, `Jobs`, `Payments`, and `Settings`.
+4. Click **Deploy → New deployment → Web app** (`Execute as: Me`) and open your live URL.
 
 ---
 
-## How Other Organizations Can Reuse This
-1. Click **File → Make a copy** on a clean copy of your Google Sheet (Google automatically copies the attached Apps Script files).
-2. In the copied Sheet, open **Extensions → Apps Script → Deploy → New deployment** as a Web App.
-3. Open **Settings → Organization Setup / Presets** inside **operateSmartly** (or edit the `Settings` tab directly) to customize **Organization Name**, **Primary Currency**, **Service Types**, and **Team Members**.
+## Core Features (Zero Bloat)
+
+- **Home:** 4 essential metrics (*Open Jobs*, *Overdue*, *Money Due*, *Rework Rate*), clean **Pipeline Snapshot**, and **Needs attention today**.
+- **Jobs:** 6 stages (`Enquiry → Quoted → Confirmed → In progress → Delivered → Paid`) with **List / Board** toggle, search, due-date filter, inline stage moves, and delete confirmations.
+- **Clients:** Clean cards showing contact links (`WhatsApp`, `Email`) and each client's linked **Job History**.
+- **Payments:** **Paid**, **Pending**, and **Overdue** cards, collection progress bar, 1-tap **Record**, copyable summary, and print/PDF receipt.
+- **Settings:** Basic workspace profile, Light / Dark / System theme, optional App PIN, and 1-click **Start Empty (0 Clients)**.
