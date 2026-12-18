@@ -2,8 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import HeaderNav from './components/HeaderNav';
 import HomeView from './components/HomeView';
 import JobsView from './components/JobsView';
+import TasksView from './components/TasksView';
 import ClientsView from './components/ClientsView';
-import PaymentsView from './components/PaymentsView';
+import FinanceView from './components/FinanceView';
 import SettingsView from './components/SettingsView';
 import { JobDrawer, ClientDrawer, PaymentDrawer } from './components/Drawers';
 import {
@@ -11,6 +12,8 @@ import {
   ClientFormModal,
   PaymentFormModal,
   RecordPaymentModal,
+  TaskFormModal,
+  ExpenseFormModal,
   SetupSheetModal,
   QuickSearchModal,
   ConfirmDialog
@@ -18,6 +21,8 @@ import {
 import {
   callServer,
   isGasEnvironment,
+  todayIso,
+  addDaysIso,
   formatDateShort,
   formatMoney
 } from './data/mockAndGasBridge';
@@ -31,6 +36,8 @@ export default function App() {
     clients: [],
     jobs: [],
     payments: [],
+    tasks: [],
+    expenses: [],
     settings: [],
     settingsMap: {},
     homeMetrics: {}
@@ -57,6 +64,9 @@ export default function App() {
 
   const [paymentFilter, setPaymentFilter] = useState('All');
   const [paymentSearch, setPaymentSearch] = useState('');
+
+  const [taskFilter, setTaskFilter] = useState('Open');
+  const [taskSearch, setTaskSearch] = useState('');
 
   // Active overlays
   const [drawer, setDrawer] = useState(null); // { type: 'job' | 'client' | 'payment', id }
@@ -95,7 +105,7 @@ export default function App() {
         return;
       }
       setLocked(false);
-      setData(res.data || { clients: [], jobs: [], payments: [], settings: [], settingsMap: {}, homeMetrics: {} });
+      setData(res.data || { clients: [], jobs: [], payments: [], tasks: [], expenses: [], settings: [], settingsMap: {}, homeMetrics: {} });
       setLoadStatus('ready');
       setLoadError('');
 
@@ -211,6 +221,151 @@ export default function App() {
     }
   };
 
+  const handleUpdateJobNotes = async (jb, nextNotes) => {
+    try {
+      await callServer('saveJob', { ...jb, Notes: nextNotes });
+      await loadWorkspace(false);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+
+  const handleCreate5050Split = async (jb) => {
+    const total = Number(jb['Quoted Amount'] || 0);
+    if (total <= 0) return;
+    const half1 = Math.round((total * 0.5) * 100) / 100;
+    const half2 = Math.round((total - half1) * 100) / 100;
+    try {
+      await callServer('savePayment', {
+        'Job ID': jb['Job ID'],
+        'Client ID': jb['Client ID'],
+        'Milestone / Description': '50% Kickoff Advance',
+        Currency: jb.Currency || 'INR',
+        'Amount Due': half1,
+        'Amount Paid': 0,
+        Status: 'Pending',
+        'Payment Method': 'UPI',
+        'Due Date': todayIso(),
+        Notes: 'Auto-created advance invoice.'
+      });
+      await callServer('savePayment', {
+        'Job ID': jb['Job ID'],
+        'Client ID': jb['Client ID'],
+        'Milestone / Description': '50% Final Settlement',
+        Currency: jb.Currency || 'INR',
+        'Amount Due': half2,
+        'Amount Paid': 0,
+        Status: 'Pending',
+        'Payment Method': 'Bank Transfer',
+        'Due Date': jb['Due Date'] || addDaysIso(14),
+        Notes: 'Final delivery balance.'
+      });
+      showToast('Created 50/50 payment milestones');
+      await loadWorkspace(false);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+
+  const handleSaveTask = async (payload) => {
+    try {
+      await callServer('saveTask', payload);
+      setModal(null);
+      showToast('Task saved');
+      await loadWorkspace(false);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+
+  const handleToggleTask = async (taskId, nextStatus) => {
+    try {
+      await callServer('toggleTaskStatus', taskId, nextStatus);
+      await loadWorkspace(false);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+
+  const requestDeleteTask = (tsk) => {
+    setConfirmBox({
+      title: 'Delete task?',
+      message: `Remove "${tsk.Title}" permanently?`,
+      confirmLabel: 'Delete Task',
+      onConfirm: async () => {
+        setConfirmBox(null);
+        try {
+          await callServer('deleteTask', tsk['Task ID']);
+          showToast('Task deleted');
+          await loadWorkspace(false);
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      }
+    });
+  };
+
+  const handleSaveExpense = async (payload) => {
+    try {
+      await callServer('saveExpense', payload);
+      setModal(null);
+      showToast('Expense logged');
+      await loadWorkspace(false);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+
+  const requestDeleteExpense = (ex) => {
+    setConfirmBox({
+      title: 'Delete expense?',
+      message: `Remove "${ex.Description}" from expenses?`,
+      confirmLabel: 'Delete Expense',
+      onConfirm: async () => {
+        setConfirmBox(null);
+        try {
+          await callServer('deleteExpense', ex['Expense ID']);
+          showToast('Expense deleted');
+          await loadWorkspace(false);
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      }
+    });
+  };
+
+  const handleRestoreBackup = (parsed) => {
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.clients)) {
+      showToast('Invalid operateSmartly backup JSON file', true);
+      return;
+    }
+    setConfirmBox({
+      title: 'Restore backup snapshot?',
+      message: `Replace current local records with ${parsed.clients.length} client(s), ${(parsed.jobs || []).length} job(s), and ${(parsed.payments || []).length} payment(s)?`,
+      confirmLabel: 'Restore Backup',
+      onConfirm: async () => {
+        setConfirmBox(null);
+        try {
+          if (isGasEnvironment()) {
+            await callServer('initializeAppSheet', { clearAllData: true, seedDemo: false, pin: sessionPin });
+            for (const cl of parsed.clients || []) await callServer('saveClient', cl);
+            for (const jb of parsed.jobs || []) await callServer('saveJob', jb);
+            for (const pay of parsed.payments || []) await callServer('savePayment', pay);
+            for (const tsk of parsed.tasks || []) await callServer('saveTask', tsk);
+            for (const ex of parsed.expenses || []) await callServer('saveExpense', ex);
+            if (parsed.settingsMap) await callServer('updateSettings', parsed.settingsMap);
+          } else {
+            await callServer('restoreBackupLocal', parsed);
+          }
+          showToast('Backup restored');
+          await loadWorkspace(false);
+        } catch (err) {
+          showToast(err.message || 'Restore failed', true);
+        }
+      }
+    });
+  };
+
   const requestDeleteJob = (jb) => {
     setConfirmBox({
       title: `Delete ${jb['Job ID']}?`,
@@ -313,10 +468,12 @@ export default function App() {
   const handleCopySummary = async (pay) => {
     const cl = data.clients.find((c) => c['Client ID'] === pay['Client ID']);
     const bal = Math.max(0, Number(pay['Amount Due'] || 0) - Number(pay['Amount Paid'] || 0));
-    const txt = `${data.settingsMap['Organization Name'] || 'operateSmartly'} — ${pay['Payment ID']}\nClient: ${cl ? cl['Company / Brand'] || cl['Client Name'] : pay['Client ID']}\nItem: ${pay['Milestone / Description']}\nDue: ${formatMoney(pay['Amount Due'], pay.Currency)}\nBalance: ${formatMoney(bal, pay.Currency)}\nDue Date: ${formatDateShort(pay['Due Date'])}`;
+    const sm = data.settingsMap || {};
+    const payNote = sm['Payment Details / UPI / Bank'] ? `\nPayment Details: ${sm['Payment Details / UPI / Bank']}` : '';
+    const txt = `${sm['Organization Name'] || 'operateSmartly'} — Invoice ${pay['Payment ID']}\nClient: ${cl ? cl['Company / Brand'] || cl['Client Name'] : pay['Client ID']}\nItem: ${pay['Milestone / Description']}\nDue: ${formatMoney(pay['Amount Due'], pay.Currency)}\nBalance: ${formatMoney(bal, pay.Currency)}\nDue Date: ${formatDateShort(pay['Due Date'])}${payNote}`;
     try {
       await navigator.clipboard.writeText(txt);
-      showToast('Summary copied');
+      showToast('Invoice summary copied');
     } catch {
       showToast('Clipboard unavailable', true);
     }
@@ -434,6 +591,7 @@ export default function App() {
         onNavigate={navigate}
         workspaceName={data.settingsMap?.['Organization Name'] || 'operateSmartly'}
         openJobsCount={data.homeMetrics?.openJobs || 0}
+        openTasksCount={data.homeMetrics?.openTasksCount || 0}
         duePaymentsCount={data.homeMetrics?.moneyDueCount || 0}
         theme={theme}
         onCycleTheme={cycleTheme}
@@ -452,17 +610,21 @@ export default function App() {
             onOpenSetup={() => setModal({ type: 'setup' })}
             onNewClient={() => setModal({ type: 'client', data: {} })}
             onNewJob={() => setModal({ type: 'job', data: {} })}
+            onNewTask={() => setModal({ type: 'task', data: {} })}
             onJumpJobs={(stageFilter, dueFilter) => {
               setJobStageFilter(stageFilter || 'All');
               setJobDueFilter(dueFilter || 'All');
               navigate('jobs');
             }}
-            onJumpPayments={(payFilter) => {
+            onJumpTasks={() => navigate('tasks')}
+            onJumpFinance={(payFilter) => {
               setPaymentFilter(payFilter || 'All');
-              navigate('payments');
+              navigate('finance');
             }}
+            onJumpSettings={() => navigate('settings')}
             onOpenJob={(id) => setDrawer({ type: 'job', id })}
             onOpenPayment={(id) => setDrawer({ type: 'payment', id })}
+            onToggleTask={handleToggleTask}
           />
         )}
 
@@ -486,6 +648,24 @@ export default function App() {
           />
         )}
 
+        {view === 'tasks' && (
+          <TasksView
+            tasks={data.tasks || []}
+            clients={data.clients}
+            jobs={data.jobs}
+            filterStatus={taskFilter}
+            onFilterStatus={setTaskFilter}
+            search={taskSearch}
+            onSearch={setTaskSearch}
+            onQuickCreateTask={handleSaveTask}
+            onOpenTaskModal={(tsk) => setModal({ type: 'task', data: tsk || {} })}
+            onToggleTask={handleToggleTask}
+            onDeleteTask={requestDeleteTask}
+            onOpenClient={(id) => setDrawer({ type: 'client', id })}
+            onOpenJob={(id) => setDrawer({ type: 'job', id })}
+          />
+        )}
+
         {view === 'clients' && (
           <ClientsView
             clients={data.clients}
@@ -504,9 +684,10 @@ export default function App() {
           />
         )}
 
-        {view === 'payments' && (
-          <PaymentsView
+        {(view === 'finance' || view === 'payments') && (
+          <FinanceView
             payments={data.payments}
+            expenses={data.expenses || []}
             clients={data.clients}
             jobs={data.jobs}
             settingsMap={data.settingsMap}
@@ -517,16 +698,20 @@ export default function App() {
             onNewPayment={(defaults) => setModal({ type: 'payment', data: defaults || {} })}
             onOpenPayment={(id) => setDrawer({ type: 'payment', id })}
             onRecordPayment={(pay) => setModal({ type: 'recordPayment', data: pay })}
+            onNewExpense={(defaults) => setModal({ type: 'expense', data: defaults || {} })}
+            onDeleteExpense={requestDeleteExpense}
           />
         )}
 
         {view === 'settings' && (
           <SettingsView
             settingsMap={data.settingsMap}
+            data={data}
             health={health}
             onSaveSettings={handleSaveSettings}
             onOpenSetup={() => setModal({ type: 'setup' })}
             onResetEmpty={handleResetEmpty}
+            onRestoreBackup={handleRestoreBackup}
             onLoadSample={() =>
               handleInitializeSheet({
                 preset: 'personal',
@@ -546,9 +731,14 @@ export default function App() {
           job={activeJob}
           client={data.clients.find((c) => c['Client ID'] === activeJob['Client ID'])}
           payments={data.payments.filter((p) => p['Job ID'] === activeJob['Job ID'])}
+          tasks={(data.tasks || []).filter((t) => t['Job ID'] === activeJob['Job ID'])}
           onClose={() => setDrawer(null)}
           onMoveStage={handleMoveStage}
           onToggleRework={handleToggleRework}
+          onUpdateJobNotes={handleUpdateJobNotes}
+          onCreate5050Split={handleCreate5050Split}
+          onToggleTask={handleToggleTask}
+          onNewTaskForJob={(jb) => setModal({ type: 'task', data: { 'Job ID': jb['Job ID'], 'Client ID': jb['Client ID'] } })}
           onEdit={(jb) => setModal({ type: 'job', data: jb })}
           onDelete={requestDeleteJob}
           onOpenClient={(id) => setDrawer({ type: 'client', id })}
@@ -647,6 +837,25 @@ export default function App() {
         />
       )}
 
+      {modal?.type === 'task' && (
+        <TaskFormModal
+          initial={modal.data || {}}
+          clients={data.clients}
+          jobs={data.jobs}
+          onClose={() => setModal(null)}
+          onSave={handleSaveTask}
+        />
+      )}
+
+      {modal?.type === 'expense' && (
+        <ExpenseFormModal
+          initial={modal.data || {}}
+          settingsMap={data.settingsMap}
+          onClose={() => setModal(null)}
+          onSave={handleSaveExpense}
+        />
+      )}
+
       {modal?.type === 'setup' && (
         <SetupSheetModal
           health={health}
@@ -660,12 +869,16 @@ export default function App() {
       {searchOpen && (
         <QuickSearchModal
           jobs={data.jobs}
+          tasks={data.tasks || []}
           clients={data.clients}
           payments={data.payments}
+          expenses={data.expenses || []}
           onClose={() => setSearchOpen(false)}
           onSelectJob={(id) => setDrawer({ type: 'job', id })}
+          onSelectTask={() => navigate('tasks')}
           onSelectClient={(id) => setDrawer({ type: 'client', id })}
           onSelectPayment={(id) => setDrawer({ type: 'payment', id })}
+          onSelectExpense={() => navigate('finance')}
         />
       )}
 

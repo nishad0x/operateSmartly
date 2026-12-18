@@ -1,5 +1,5 @@
-import React from 'react';
-import { ChevronRight, AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import React, { useState } from 'react';
+import { ChevronRight, AlertCircle, CheckCircle2, Info, Check, Circle, X } from 'lucide-react';
 import {
   JOB_STAGES,
   todayIso,
@@ -27,11 +27,18 @@ export default function HomeView({
   onOpenSetup,
   onNewClient,
   onNewJob,
+  onNewTask,
   onJumpJobs,
-  onJumpPayments,
+  onJumpTasks,
+  onJumpFinance,
+  onJumpSettings,
   onOpenJob,
-  onOpenPayment
+  onOpenPayment,
+  onToggleTask
 }) {
+  const [checklistDismissed, setChecklistDismissed] = useState(() =>
+    typeof localStorage !== 'undefined' && localStorage.getItem('operateSmartly_hide_onboarding') === '1'
+  );
   const sm = data.settingsMap || {};
   const today = todayIso();
   const hour = new Date().getHours();
@@ -102,8 +109,23 @@ export default function HomeView({
 
   const jobs = data.jobs || [];
   const payments = data.payments || [];
+  const tasks = data.tasks || [];
+  const expenses = data.expenses || [];
   const m = data.homeMetrics || {};
   const attention = m.attentionItems || [];
+
+  const monthlyGoal = Math.max(0, Number(sm['Monthly Revenue Goal'] || 0));
+  const collected = Number(m.paidTotal || 0);
+  const goalPct = monthlyGoal > 0 ? Math.min(100, Math.round((collected / monthlyGoal) * 100)) : 0;
+
+  const onboardingSteps = [
+    { id: 'brand', label: 'Set official company address & website', done: Boolean(sm.Address && sm.Website), onClick: onJumpSettings },
+    { id: 'upi', label: 'Add UPI / bank invoice payment instructions', done: Boolean(sm['Payment Details / UPI / Bank']), onClick: onJumpSettings },
+    { id: 'client', label: 'Onboard your first client & job', done: (data.clients || []).length > 0 && jobs.length > 0, onClick: onNewClient },
+    { id: 'pin', label: 'Enable optional workspace passcode', done: Boolean(sm.has_pin), onClick: onJumpSettings }
+  ];
+  const completedSteps = onboardingSteps.filter((s) => s.done).length;
+  const showSetupBanner = !checklistDismissed && completedSteps < onboardingSteps.length;
 
   const totalPipelineValue = jobs.reduce((sum, j) => sum + toPrimaryCurrency(j['Quoted Amount'], j.Currency, sm), 0);
   const stageStats = JOB_STAGES.map((st) => {
@@ -161,7 +183,7 @@ export default function HomeView({
 
         <div
           className="bento-card clickable"
-          onClick={() => onJumpPayments('Unpaid')}
+          onClick={() => onJumpFinance('Unpaid')}
           title="Unpaid balances across pending and overdue payments"
         >
           <div className="kpi-label">
@@ -189,6 +211,74 @@ export default function HomeView({
           </div>
         </div>
       </div>
+
+      {showSetupBanner && (
+        <div className="setup-banner" style={{ marginBottom: 24 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 14.5 }}>
+                Official Workspace Setup ({completedSteps}/{onboardingSteps.length})
+              </div>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
+                Complete these essentials once to unlock branded invoices and clean operations.
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-subtle btn-icon"
+              aria-label="Dismiss checklist"
+              onClick={() => {
+                localStorage.setItem('operateSmartly_hide_onboarding', '1');
+                setChecklistDismissed(true);
+              }}
+            >
+              <X size={15} />
+            </button>
+          </div>
+          <div className="setup-check-grid">
+            {onboardingSteps.map((step) => (
+              <button key={step.id} type="button" className={`setup-check-pill ${step.done ? 'done' : ''}`} onClick={step.onClick}>
+                {step.done ? <CheckCircle2 size={16} style={{ color: 'var(--status-green-ink)', flexShrink: 0 }} /> : <Circle size={16} style={{ color: 'var(--ink-muted)', flexShrink: 0 }} />}
+                <span>{step.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {(monthlyGoal > 0 || payments.length > 0 || expenses.length > 0) && (
+        <div className="pipeline-card clickable" onClick={() => onJumpFinance('All')} style={{ cursor: 'pointer' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span style={{ fontWeight: 700, fontSize: 14 }}>Revenue Goal &amp; Net Cashflow ({primaryCur})</span>
+            {monthlyGoal > 0 && (
+              <span className="num" style={{ fontSize: 13, color: 'var(--ink-secondary)', fontWeight: 600 }}>
+                {goalPct}% of {formatMoney(monthlyGoal, primaryCur)} goal
+              </span>
+            )}
+          </div>
+          {monthlyGoal > 0 && (
+            <div className="goal-track">
+              <div className={`goal-fill ${goalPct >= 100 ? 'complete' : ''}`} style={{ width: `${goalPct}%` }} />
+            </div>
+          )}
+          <div className="cashflow-split">
+            <div className="cashflow-cell">
+              <div className="cashflow-label">Collected</div>
+              <div className="cashflow-val num" style={{ color: 'var(--status-green-ink)' }}>{formatMoney(collected, primaryCur)}</div>
+            </div>
+            <div className="cashflow-cell">
+              <div className="cashflow-label">Expenses</div>
+              <div className="cashflow-val num">{formatMoney(m.expensesTotal || 0, primaryCur)}</div>
+            </div>
+            <div className="cashflow-cell">
+              <div className="cashflow-label">Net Cashflow</div>
+              <div className="cashflow-val num" style={{ color: Number(m.netCashflow) < 0 ? 'var(--status-red-ink)' : 'var(--accent)' }}>
+                {formatMoney(m.netCashflow || 0, primaryCur)}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {jobs.length > 0 && (
         <div className="pipeline-card">
@@ -231,11 +321,14 @@ export default function HomeView({
       )}
 
       <div className="section-head">
-        <h2 className="section-title">Needs attention today</h2>
-        {attention.length > 0 && <span className="pill pill-neutral num">{attention.length}</span>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <h2 className="section-title">Needs attention today</h2>
+          {attention.length > 0 && <span className="pill pill-neutral num">{attention.length}</span>}
+        </div>
+        <button type="button" className="btn btn-subtle btn-sm" onClick={onNewTask}>+ Quick Task</button>
       </div>
 
-      {jobs.length === 0 && payments.length === 0 ? (
+      {jobs.length === 0 && payments.length === 0 && tasks.length === 0 ? (
         <div className="empty-box">
           <h3>Ready for your first client</h3>
           <p>Add a client and a job to track your startup pipeline, due dates, and incoming payments cleanly.</p>
@@ -248,7 +341,7 @@ export default function HomeView({
         <div className="empty-box">
           <CheckCircle2 size={28} strokeWidth={1.75} style={{ color: 'var(--status-green-ink)' }} />
           <h3>All caught up</h3>
-          <p>No overdue deliveries, pending quote follow-ups, or due payments today.</p>
+          <p>No overdue deliveries, pending quote follow-ups, tasks, or due payments today.</p>
         </div>
       ) : (
         <div className="surface-list">
@@ -256,10 +349,28 @@ export default function HomeView({
             <div
               key={`${item.kind}-${item.id}`}
               className="list-item clickable"
-              onClick={() => (item.kind === 'payment' ? onOpenPayment(item.id) : onOpenJob(item.id))}
+              onClick={() => {
+                if (item.kind === 'payment') onOpenPayment(item.id);
+                else if (item.kind === 'task') onJumpTasks();
+                else onOpenJob(item.id);
+              }}
             >
               <div className="list-main">
                 <div className="list-title">
+                  {item.kind === 'task' && (
+                    <button
+                      type="button"
+                      className="task-check-btn"
+                      style={{ marginTop: 0 }}
+                      title="Mark Done"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleTask(item.id, 'Done');
+                      }}
+                    >
+                      <Check size={12} style={{ opacity: 0.3 }} />
+                    </button>
+                  )}
                   <span>{item.title}</span>
                   <span className={`pill ${tonePillClass(item.tone)}`}>{item.badge}</span>
                 </div>

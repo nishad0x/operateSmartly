@@ -3,6 +3,9 @@ export const OPEN_STAGES = { Enquiry: true, Quoted: true, Confirmed: true, 'In p
 export const STARTED_STAGES = { Confirmed: true, 'In progress': true, Delivered: true, Paid: true };
 export const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AUD', 'CAD', 'SGD', 'AED'];
 export const PAYMENT_METHODS = ['Bank Transfer', 'UPI', 'Stripe', 'Wise', 'Card', 'Cash', 'Other'];
+export const TASK_PRIORITIES = ['High', 'Normal'];
+export const EXPENSE_CATEGORIES = ['SaaS & Tools', 'Contractors', 'Marketing', 'Infrastructure', 'Office & Tax', 'Other'];
+export const EXPENSE_RECURRING = ['One-time', 'Monthly', 'Yearly'];
 export const DEFAULT_SERVICES = [
   'Website Building',
   'AI Automations',
@@ -12,7 +15,8 @@ export const DEFAULT_SERVICES = [
   'Consulting'
 ];
 
-const MOCK_DB_KEY = 'operateSmartly_v2_db';
+const MOCK_DB_KEY = 'operateSmartly_official_db';
+const LEGACY_DB_KEY = 'operateSmartly_v2_db';
 
 export function todayIso() {
   const d = new Date();
@@ -114,11 +118,69 @@ export function tonePillClass(tone) {
 
 function getMockStore() {
   try {
-    const raw = localStorage.getItem(MOCK_DB_KEY);
-    return raw ? JSON.parse(raw) : null;
+    const raw = localStorage.getItem(MOCK_DB_KEY) || localStorage.getItem(LEGACY_DB_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && !Array.isArray(parsed.tasks)) parsed.tasks = [];
+    if (parsed && !Array.isArray(parsed.expenses)) parsed.expenses = [];
+    return parsed;
   } catch {
     return null;
   }
+}
+
+export function parseJobChecklist(notes) {
+  const lines = String(notes || '').split(/\r?\n/);
+  const items = [];
+  const plainLines = [];
+  lines.forEach((line, idx) => {
+    const m = line.match(/^\s*-\s*\[(x| )\]\s+(.+)$/i);
+    if (m) {
+      items.push({ lineIndex: idx, done: m[1].toLowerCase() === 'x', text: m[2].trim() });
+    } else if (line.trim()) {
+      plainLines.push(line);
+    }
+  });
+  return { items, plainNotes: plainLines.join('\n') };
+}
+
+export function toggleChecklistLine(notes, targetLineIndex) {
+  const lines = String(notes || '').split(/\r?\n/);
+  if (targetLineIndex < 0 || targetLineIndex >= lines.length) return String(notes || '');
+  lines[targetLineIndex] = lines[targetLineIndex].replace(/^\s*-\s*\[(x| )\]/i, (_, mark) =>
+    mark.toLowerCase() === 'x' ? '- [ ]' : '- [x]'
+  );
+  return lines.join('\n');
+}
+
+export function appendChecklistLine(notes, text) {
+  const clean = String(text || '').trim();
+  if (!clean) return String(notes || '');
+  const base = String(notes || '').trimEnd();
+  return base ? `${base}\n- [ ] ${clean}` : `- [ ] ${clean}`;
+}
+
+export function buildCsvContent(columns, rows) {
+  const escape = (val) => {
+    const s = String(val === null || val === undefined ? '' : val);
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const header = columns.map(escape).join(',');
+  const body = (rows || []).map((row) => columns.map((col) => escape(row[col])).join(','));
+  return [header, ...body].join('\r\n');
+}
+
+export function downloadFile(filename, content, mimeType = 'text/plain;charset=utf-8') {
+  if (typeof document === 'undefined') return;
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function saveMockStore(db) {
@@ -264,7 +326,44 @@ export function computeHomeMetrics(db) {
     }
   });
 
+  let expensesTotal = 0;
+  (db.expenses || []).forEach((exp) => {
+    expensesTotal += conv(Number(exp.Amount || 0), exp.Currency);
+  });
+
+  let openTasksCount = 0;
+  (db.tasks || []).forEach((tsk) => {
+    if (tsk.Status === 'Done') return;
+    openTasksCount += 1;
+    const tDue = tsk['Due Date'] || '';
+    if (tDue && tDue < today) {
+      attentionItems.push({
+        priority: 2,
+        kind: 'task',
+        id: tsk['Task ID'],
+        badge: 'Overdue task',
+        tone: 'red',
+        title: tsk.Title,
+        subtitle: `Due ${formatDateShort(tDue)}`,
+        meta: tsk.Priority || 'Normal'
+      });
+    } else if (tDue && tDue === today) {
+      attentionItems.push({
+        priority: 4,
+        kind: 'task',
+        id: tsk['Task ID'],
+        badge: 'Task today',
+        tone: 'accent',
+        title: tsk.Title,
+        subtitle: 'Scheduled for today',
+        meta: tsk.Priority || 'Normal'
+      });
+    }
+  });
+
   attentionItems.sort((a, b) => a.priority - b.priority);
+  const roundedPaid = Math.round(paidTotal * 100) / 100;
+  const roundedExp = Math.round(expensesTotal * 100) / 100;
   return {
     openJobs,
     overdueJobs,
@@ -273,7 +372,10 @@ export function computeHomeMetrics(db) {
     reworkRatePct: startedJobsCount > 0 ? Math.round((reworkCount / startedJobsCount) * 100) : 0,
     reworkCount,
     startedJobsCount,
-    paidTotal: Math.round(paidTotal * 100) / 100,
+    paidTotal: roundedPaid,
+    expensesTotal: roundedExp,
+    netCashflow: Math.round((roundedPaid - roundedExp) * 100) / 100,
+    openTasksCount,
     collectionRatePct: billedTotal > 0 ? Math.round((paidTotal / billedTotal) * 100) : 0,
     attentionItems
   };
@@ -283,13 +385,20 @@ export function createStartingSeed(opts = {}) {
   const cur = String(opts.primaryCurrency || 'INR').toUpperCase();
   const settingsMap = {
     'Organization Name': String(opts.studioName || 'operateSmartly').trim() || 'operateSmartly',
+    'Tagline / Bio': String(opts.tagline || 'AI, Web & Growth Operations Studio').trim(),
     'Contact Email': String(opts.studioEmail || 'nishad@operatesmartly.app').trim(),
+    Phone: String(opts.phone || '+91 98765 43210').trim(),
+    Website: String(opts.website || 'https://www.nebulyx.live').trim(),
+    Address: String(opts.address || 'Bengaluru, Karnataka, India').trim(),
+    'Tax ID / GSTIN': String(opts.taxId || '').trim(),
+    'Payment Details / UPI / Bank': String(opts.paymentDetails || 'UPI: nishad@okaxis · Bank: HDFC Current A/C').trim(),
     Location: String(opts.studioLocation || 'India').trim(),
     'Primary Currency': cur,
     'USD to INR Rate': '85',
     'Tax Label': cur === 'INR' ? 'GST' : 'Tax',
     'Default Tax %': '0',
     'Payment Terms (Days)': '7',
+    'Monthly Revenue Goal': String(opts.monthlyGoal || (cur === 'INR' ? '100000' : '3000')),
     'Service Types': DEFAULT_SERVICES.join(', '),
     'Team Members': String(opts.ownerName || 'Nishad').trim() || 'Nishad',
     'Theme Mode': 'system',
@@ -298,7 +407,7 @@ export function createStartingSeed(opts = {}) {
   const settings = Object.keys(settingsMap).map((k) => ({ Setting: k, Value: settingsMap[k], Description: '' }));
 
   if (opts.seedDemo === false || opts.clearAllData) {
-    return { clients: [], jobs: [], payments: [], settings, settingsMap };
+    return { clients: [], jobs: [], payments: [], tasks: [], expenses: [], settings, settingsMap };
   }
 
   const today = todayIso();
@@ -347,7 +456,7 @@ export function createStartingSeed(opts = {}) {
       'Start Date': addDaysIso(-5),
       'Due Date': addDaysIso(4),
       'Deliverable / Live Link': 'https://staging.example.com/kinetix',
-      Notes: 'Home and pricing sections live on staging.',
+      Notes: 'Home and pricing sections live on staging.\n- [x] Homepage & hero architecture\n- [x] Responsive pricing table\n- [ ] AI concierge webhook QA',
       'Last Updated': today
     },
     {
@@ -421,7 +530,57 @@ export function createStartingSeed(opts = {}) {
     }
   ];
 
-  return { clients, jobs, payments, settings, settingsMap };
+  const tasks = [
+    {
+      'Task ID': 'TSK-1001',
+      Title: 'Follow up with Studio Kinetix on staging sign-off',
+      Status: 'To Do',
+      Priority: 'High',
+      'Due Date': today,
+      'Client ID': 'CLI-1001',
+      'Job ID': 'JOB-1001',
+      Notes: 'Share staging feedback checklist before Friday sync.',
+      'Created Date': today
+    },
+    {
+      'Task ID': 'TSK-1002',
+      Title: 'Send payment reminder for Vela Digital proposal & audit',
+      Status: 'To Do',
+      Priority: 'Normal',
+      'Due Date': addDaysIso(1),
+      'Client ID': 'CLI-1002',
+      'Job ID': 'JOB-1003',
+      Notes: 'Confirm discovery call slot.',
+      'Created Date': today
+    }
+  ];
+
+  const expenses = [
+    {
+      'Expense ID': 'EXP-1001',
+      Description: 'Google Workspace & Domain Renewal',
+      Category: 'SaaS & Tools',
+      Currency: 'INR',
+      Amount: 1650,
+      Date: addDaysIso(-8),
+      Recurring: 'Monthly',
+      'Payment Method': 'Card',
+      Notes: 'Official workspace email & domain.'
+    },
+    {
+      'Expense ID': 'EXP-1002',
+      Description: 'Cloud Hosting & Automation Credits',
+      Category: 'Infrastructure',
+      Currency: 'INR',
+      Amount: 2400,
+      Date: addDaysIso(-3),
+      Recurring: 'Monthly',
+      'Payment Method': 'UPI',
+      Notes: 'Client staging servers and AI API usage.'
+    }
+  ];
+
+  return { clients, jobs, payments, tasks, expenses, settings, settingsMap };
 }
 
 export function isGasEnvironment() {
@@ -461,7 +620,7 @@ function mockServerCall(fnName, args) {
               pinRequired: true,
               health: { connected: true, healthy: true, needsInit: false, spreadsheetName: 'Browser Workspace' },
               publicMeta: { organizationName: db.settingsMap['Organization Name'] || 'operateSmartly', themeMode: db.settingsMap['Theme Mode'] || 'system' },
-              data: { clients: [], jobs: [], payments: [], settings: [], settingsMap: {}, homeMetrics: {} }
+              data: { clients: [], jobs: [], payments: [], tasks: [], expenses: [], settings: [], settingsMap: {}, homeMetrics: {} }
             });
           }
           return resolve({
@@ -473,6 +632,8 @@ function mockServerCall(fnName, args) {
               clients: db.clients,
               jobs: db.jobs,
               payments: db.payments,
+              tasks: db.tasks || [],
+              expenses: db.expenses || [],
               settings: db.settings,
               settingsMap: { ...db.settingsMap, 'App PIN': pin ? '••••' : '', has_pin: Boolean(pin) },
               homeMetrics: computeHomeMetrics(db)
@@ -617,6 +778,78 @@ function mockServerCall(fnName, args) {
 
         if (fnName === 'deletePayment') {
           db.payments = db.payments.filter((x) => x['Payment ID'] !== args[0]);
+          saveMockStore(db);
+          return resolve({ ok: true });
+        }
+
+        if (fnName === 'saveTask') {
+          const t = { ...args[0] };
+          if (!String(t.Title || '').trim()) throw new Error('Task title is required.');
+          t.Status = t.Status === 'Done' ? 'Done' : 'To Do';
+          t.Priority = t.Priority === 'High' ? 'High' : 'Normal';
+          db.tasks = db.tasks || [];
+          const idx = t['Task ID'] ? db.tasks.findIndex((x) => x['Task ID'] === t['Task ID']) : -1;
+          if (idx >= 0) {
+            db.tasks[idx] = t;
+          } else {
+            t['Task ID'] = nextId(db.tasks, 'Task ID', 'TSK', 1001);
+            t['Created Date'] = todayIso();
+            db.tasks.unshift(t);
+          }
+          saveMockStore(db);
+          return resolve({ ok: true, task: t });
+        }
+
+        if (fnName === 'toggleTaskStatus') {
+          db.tasks = db.tasks || [];
+          const tsk = db.tasks.find((x) => x['Task ID'] === args[0]);
+          if (!tsk) throw new Error('Task not found.');
+          tsk.Status = args[1] === 'Done' ? 'Done' : 'To Do';
+          saveMockStore(db);
+          return resolve({ ok: true, task: tsk });
+        }
+
+        if (fnName === 'deleteTask') {
+          db.tasks = (db.tasks || []).filter((x) => x['Task ID'] !== args[0]);
+          saveMockStore(db);
+          return resolve({ ok: true });
+        }
+
+        if (fnName === 'saveExpense') {
+          const ex = { ...args[0] };
+          if (!String(ex.Description || '').trim()) throw new Error('Expense description is required.');
+          ex.Amount = Math.round(Math.max(0, Number(ex.Amount || 0)) * 100) / 100;
+          ex.Currency = String(ex.Currency || 'INR').toUpperCase();
+          ex.Date = ex.Date || todayIso();
+          db.expenses = db.expenses || [];
+          const idx = ex['Expense ID'] ? db.expenses.findIndex((x) => x['Expense ID'] === ex['Expense ID']) : -1;
+          if (idx >= 0) {
+            db.expenses[idx] = ex;
+          } else {
+            ex['Expense ID'] = nextId(db.expenses, 'Expense ID', 'EXP', 1001);
+            db.expenses.unshift(ex);
+          }
+          saveMockStore(db);
+          return resolve({ ok: true, expense: ex });
+        }
+
+        if (fnName === 'deleteExpense') {
+          db.expenses = (db.expenses || []).filter((x) => x['Expense ID'] !== args[0]);
+          saveMockStore(db);
+          return resolve({ ok: true });
+        }
+
+        if (fnName === 'restoreBackupLocal') {
+          const payload = args[0] || {};
+          db.clients = Array.isArray(payload.clients) ? payload.clients : db.clients;
+          db.jobs = Array.isArray(payload.jobs) ? payload.jobs : db.jobs;
+          db.payments = Array.isArray(payload.payments) ? payload.payments : db.payments;
+          db.tasks = Array.isArray(payload.tasks) ? payload.tasks : (db.tasks || []);
+          db.expenses = Array.isArray(payload.expenses) ? payload.expenses : (db.expenses || []);
+          if (payload.settingsMap && typeof payload.settingsMap === 'object') {
+            db.settingsMap = { ...db.settingsMap, ...payload.settingsMap };
+            db.settings = Object.keys(db.settingsMap).map((k) => ({ Setting: k, Value: db.settingsMap[k], Description: '' }));
+          }
           saveMockStore(db);
           return resolve({ ok: true });
         }

@@ -1,6 +1,6 @@
-# operateSmartly — Early-Stage Startup Guide
+# operateSmartly — Official Startup Workspace Guide
 
-**operateSmartly** is Nishad’s minimal, Samsung-inspired operations platform built with **React + Vite** and backed by **Google Sheets** & **Google Apps Script**—trimmed strictly to what matters when you are starting out with your first 1–2 clients.
+**operateSmartly** is Nishad’s minimal, Samsung-inspired official operations platform built with **React + Vite** and backed by **Google Sheets** & **Google Apps Script**—giving an early-stage startup one focused home for clients, projects, tasks, official invoices, expenses, and cashflow.
 
 ---
 
@@ -8,10 +8,10 @@
 
 | File / Folder | Role |
 | :--- | :--- |
-| `src/` | Modern React + Vite application source (`App.jsx`, Samsung-minimal `app.css`, views, drawers, modals) |
+| `src/` | Modern React + Vite application source (`App.jsx`, Samsung-minimal `app.css`, `HomeView`, `JobsView`, `TasksView`, `ClientsView`, `FinanceView`, `Drawers`, `Modals`, `SettingsView`) |
 | `Index.html` | Auto-generated single-file production bundle (`npm run build`)—works directly in Google Apps Script and Live Server |
-| `Setup.gs` | Builds the 4 Google Sheet tabs (`Clients`, `Jobs`, `Payments`, `Settings`) with headers, dropdowns, and 2 starting clients |
-| `Code.gs` | Google Apps Script backend API reading/writing your 4 Sheet tabs |
+| `Setup.gs` | Builds the Google Sheet tabs (`Clients`, `Jobs`, `Payments`, `Tasks`, `Expenses`, `Settings`) with headers, dropdowns, and starter data |
+| `Code.gs` | Google Apps Script backend API reading/writing all synced Sheet tabs |
 | `appsscript.json` | Apps Script V8 runtime manifest |
 
 ---
@@ -24,7 +24,7 @@ npm run dev      # Opens live HMR workspace at http://localhost:5173
 npm run build    # Compiles single-file React bundle into Index.html
 ```
 
-Opening `Index.html` directly (e.g. Live Server `http://localhost:5500`) also runs the full compiled React workspace using browser storage.
+Opening `Index.html` directly (e.g. Live Server `http://localhost:5500`) runs the full compiled React workspace using persistent browser storage (`operateSmartly_official_db`).
 
 ---
 
@@ -35,15 +35,16 @@ Opening `Index.html` directly (e.g. Live Server `http://localhost:5500`) also ru
    - Replace `Code.gs` with [`Code.gs`](./Code.gs).
    - Add **`+` → Script** named **`Setup`** and paste [`Setup.gs`](./Setup.gs).
    - Add **`+` → HTML** named **`Index`** and paste the compiled [`Index.html`](./Index.html).
-3. Run **`setupOperationsSheet`** once from Apps Script to build `Clients`, `Jobs`, `Payments`, and `Settings`.
+3. Run **`setupOperationsSheet`** once from Apps Script to build `Clients`, `Jobs`, `Payments`, `Tasks`, `Expenses`, and `Settings`.
 4. Click **Deploy → New deployment → Web app** (`Execute as: Me`) and open your live URL.
 
 ---
 
-## Core Features (Zero Bloat)
+## Official Workspace Capabilities
 
-- **Home:** 4 essential metrics (*Open Jobs*, *Overdue*, *Money Due*, *Rework Rate*), clean **Pipeline Snapshot**, and **Needs attention today**.
-- **Jobs:** 6 stages (`Enquiry → Quoted → Confirmed → In progress → Delivered → Paid`) with **List / Board** toggle, search, due-date filter, inline stage moves, and delete confirmations.
-- **Clients:** Clean cards showing contact links (`WhatsApp`, `Email`) and each client's linked **Job History**.
-- **Payments:** **Paid**, **Pending**, and **Overdue** cards, collection progress bar, 1-tap **Record**, copyable summary, and print/PDF receipt.
-- **Settings:** Basic workspace profile, Light / Dark / System theme, optional App PIN, and 1-click **Start Empty (0 Clients)**.
+- **Home:** 4 core KPI cards (*Open Jobs*, *Overdue*, *Money Due*, *Rework Rate*), **Revenue Goal & Net Cashflow**, onboarding setup checklist, **Pipeline Snapshot**, and **Needs attention today** (jobs, payments, and daily tasks).
+- **Jobs:** 6 stages (`Enquiry → Quoted → Confirmed → In progress → Delivered → Paid`) with **List / Board** toggle, HTML5 drag-and-drop stage movement, deliverable checklists (`[x]` / `[ ]`), 1-click **50/50 Split** payment milestones, and linked tasks.
+- **Tasks:** Fast inline task capture, priority & overdue badges, and direct linking to clients and jobs.
+- **Clients:** Clean contact cards (`WhatsApp`, `Email`), total billed/due telemetry, and linked **Job History**.
+- **Finance:** **Payments** (*Collected*, *Pending*, *Overdue*) + **Expenses** (*SaaS*, *Infrastructure*, *Contractors*, etc.) + real-time **Net Cashflow**, branded printable **Official Invoices** (company address, GSTIN/Tax ID, UPI/Bank payment details), and 1-tap **Record** payment.
+- **Settings & Backups:** Company branding, tax & payment instructions, **JSON Snapshot Backup & Restore**, CSV exports for each ledger, Light/Dark/System theme, optional App PIN, and 1-click **Start Empty (0 Clients)**.

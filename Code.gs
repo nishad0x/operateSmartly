@@ -51,12 +51,36 @@ const APP_SCHEMA = {
     'Paid Date',
     'Notes'
   ],
+  Tasks: [
+    'Task ID',
+    'Title',
+    'Status',
+    'Priority',
+    'Due Date',
+    'Client ID',
+    'Job ID',
+    'Notes',
+    'Created Date'
+  ],
+  Expenses: [
+    'Expense ID',
+    'Description',
+    'Category',
+    'Currency',
+    'Amount',
+    'Date',
+    'Recurring',
+    'Payment Method',
+    'Notes'
+  ],
   Settings: [
     'Setting',
     'Value',
     'Description'
   ]
 };
+
+const APP_CORE_TABS = ['Clients', 'Jobs', 'Payments', 'Settings'];
 
 const APP_JOB_STAGES = [
   'Enquiry',
@@ -85,17 +109,21 @@ const APP_NUMBER_HEADERS = {
   'Quoted Amount': true,
   'Amount Due': true,
   'Amount Paid': true,
-  Balance: true
+  Balance: true,
+  Amount: true
 };
 
 const APP_TEXT_HEADERS = {
   'Client ID': true,
   'Job ID': true,
   'Payment ID': true,
+  'Task ID': true,
+  'Expense ID': true,
   'Phone / WhatsApp': true,
   'Created Date': true,
   'Start Date': true,
   'Due Date': true,
+  Date: true,
   'Last Updated': true,
   'Paid Date': true,
   Setting: true,
@@ -183,7 +211,7 @@ function checkAppDatabaseHealth_(ss) {
 
   var missingTabs = [];
   var columnIssues = {};
-  var tabs = Object.keys(APP_SCHEMA);
+  var tabs = APP_CORE_TABS;
 
   for (var i = 0; i < tabs.length; i++) {
     var tab = tabs[i];
@@ -278,6 +306,8 @@ function getBootstrapData(pinAttempt) {
   var clients = health.missingTabs.indexOf('Clients') === -1 ? readAppSheetObjects_(ss, 'Clients') : [];
   var jobs = health.missingTabs.indexOf('Jobs') === -1 ? readAppSheetObjects_(ss, 'Jobs') : [];
   var payments = health.missingTabs.indexOf('Payments') === -1 ? readAppSheetObjects_(ss, 'Payments') : [];
+  var tasks = ss.getSheetByName('Tasks') ? readAppSheetObjects_(ss, 'Tasks') : [];
+  var expenses = ss.getSheetByName('Expenses') ? readAppSheetObjects_(ss, 'Expenses') : [];
 
   var safeSettingsMap = Object.assign({}, settingsMap, {
     'App PIN': configuredPin ? '••••' : '',
@@ -305,9 +335,11 @@ function getBootstrapData(pinAttempt) {
       clients: clients,
       jobs: jobs,
       payments: payments,
+      tasks: tasks,
+      expenses: expenses,
       settings: safeSettings,
       settingsMap: safeSettingsMap,
-      homeMetrics: computeHomeMetrics_(clients, jobs, payments, safeSettingsMap, todayStr)
+      homeMetrics: computeHomeMetrics_(clients, jobs, payments, tasks, expenses, safeSettingsMap, todayStr)
     }
   };
 }
@@ -317,18 +349,27 @@ function emptyAppDataset_() {
     clients: [],
     jobs: [],
     payments: [],
+    tasks: [],
+    expenses: [],
     settings: [],
     settingsMap: {
-      'Organization Name': 'Operations Studio',
+      'Organization Name': 'operateSmartly',
+      'Tagline / Bio': 'AI, Web & Growth Operations Studio',
       'Contact Email': '',
+      Phone: '',
+      Website: '',
+      Address: '',
+      'Tax ID / GSTIN': '',
+      'Payment Details / UPI / Bank': '',
       Location: '',
       'Primary Currency': 'INR',
       'USD to INR Rate': '85',
       'Tax Label': 'GST',
       'Default Tax %': '0',
       'Payment Terms (Days)': '7',
+      'Monthly Revenue Goal': '100000',
       'Service Types': 'Website Building, AI Automations, Social Media Growth, Consulting',
-      'Team Members': 'Owner',
+      'Team Members': 'Nishad',
       'Theme Mode': 'system',
       has_pin: false
     },
@@ -341,6 +382,9 @@ function emptyAppDataset_() {
       reworkCount: 0,
       startedJobsCount: 0,
       paidTotal: 0,
+      expensesTotal: 0,
+      netCashflow: 0,
+      openTasksCount: 0,
       collectionRatePct: 0,
       teamWorkload: [],
       attentionItems: []
@@ -354,8 +398,11 @@ function emptyAppDataset_() {
  * 2. Overdue jobs: Open jobs whose Due Date is before today.
  * 3. Money due: Unpaid balance (Amount Due - Amount Paid) across Pending, Partial, and Overdue Payments.
  * 4. Rework rate: Percentage of started jobs (Confirmed, In progress, Delivered, Paid) marked Rework = "Yes".
+ * 5. Net cashflow: Total collected Paid amounts minus recorded Expenses in primary currency.
  */
-function computeHomeMetrics_(clients, jobs, payments, settingsMap, todayStr) {
+function computeHomeMetrics_(clients, jobs, payments, tasks, expenses, settingsMap, todayStr) {
+  tasks = tasks || [];
+  expenses = expenses || [];
   var primaryCur = String(settingsMap['Primary Currency'] || 'INR').toUpperCase();
   var usdToInr = Number(settingsMap['USD to INR Rate'] || 85) || 85;
   var convertToPrimary = function(amount, cur) {
@@ -518,6 +565,44 @@ function computeHomeMetrics_(clients, jobs, payments, settingsMap, todayStr) {
     }
   }
 
+  var expensesTotal = 0;
+  for (var eIdx = 0; eIdx < expenses.length; eIdx++) {
+    var exp = expenses[eIdx];
+    expensesTotal += convertToPrimary(Number(exp.Amount || 0), exp.Currency);
+  }
+
+  var openTasksCount = 0;
+  for (var tIdx = 0; tIdx < tasks.length; tIdx++) {
+    var tsk = tasks[tIdx];
+    var tDone = String(tsk.Status || 'To Do').trim() === 'Done';
+    if (tDone) continue;
+    openTasksCount += 1;
+    var tDue = String(tsk['Due Date'] || '').trim();
+    if (tDue && tDue < todayStr) {
+      attentionItems.push({
+        priority: 2,
+        kind: 'task',
+        id: tsk['Task ID'],
+        badge: 'Overdue task',
+        tone: 'red',
+        title: tsk.Title,
+        subtitle: 'Due ' + tDue,
+        meta: tsk.Priority || 'Normal'
+      });
+    } else if (tDue && tDue === todayStr) {
+      attentionItems.push({
+        priority: 4,
+        kind: 'task',
+        id: tsk['Task ID'],
+        badge: 'Task today',
+        tone: 'accent',
+        title: tsk.Title,
+        subtitle: 'Scheduled for today',
+        meta: tsk.Priority || 'Normal'
+      });
+    }
+  }
+
   attentionItems.sort(function(a, b) { return a.priority - b.priority; });
   var reworkRatePct = startedJobsCount > 0 ? Math.round((reworkCount / startedJobsCount) * 100) : 0;
   var collectionRatePct = billedTotal > 0 ? Math.round((paidTotal / billedTotal) * 100) : 0;
@@ -534,6 +619,9 @@ function computeHomeMetrics_(clients, jobs, payments, settingsMap, todayStr) {
     reworkCount: reworkCount,
     startedJobsCount: startedJobsCount,
     paidTotal: roundApp2_(paidTotal),
+    expensesTotal: roundApp2_(expensesTotal),
+    netCashflow: roundApp2_(paidTotal - expensesTotal),
+    openTasksCount: openTasksCount,
     collectionRatePct: collectionRatePct,
     teamWorkload: teamWorkload,
     attentionItems: attentionItems
@@ -586,7 +674,7 @@ function initializeAppSheet(options) {
       }
 
       if (options.clearAllData) {
-        ['Clients', 'Jobs', 'Payments'].forEach(function (tabName) {
+        ['Clients', 'Jobs', 'Payments', 'Tasks', 'Expenses'].forEach(function (tabName) {
           var s = ss.getSheetByName(tabName);
           if (s && s.getLastRow() > 1) {
             s.getRange(2, 1, s.getLastRow() - 1, Math.max(1, s.getLastColumn())).clearContent();
@@ -597,6 +685,8 @@ function initializeAppSheet(options) {
           seedClientsIfEmpty_(ss.getSheetByName('Clients'));
           seedJobsIfEmpty_(ss.getSheetByName('Jobs'));
           seedPaymentsIfEmpty_(ss.getSheetByName('Payments'));
+          if (typeof seedTasksIfEmpty_ === 'function') seedTasksIfEmpty_(ss.getSheetByName('Tasks'));
+          if (typeof seedExpensesIfEmpty_ === 'function') seedExpensesIfEmpty_(ss.getSheetByName('Expenses'));
         }
       }
     }
@@ -631,14 +721,21 @@ function buildOrgSettingsRows_(preset, opts) {
     : 'Core Service, Consultation, Retainer';
 
   return [
-    { Setting: 'Organization Name', Value: orgName, Description: 'Workspace name shown in app and payment summaries' },
+    { Setting: 'Organization Name', Value: orgName, Description: 'Official workspace name shown in app and invoices' },
+    { Setting: 'Tagline / Bio', Value: String(opts.tagline || '').trim() || 'AI, Web & Growth Operations Studio', Description: 'Short company descriptor for invoices' },
     { Setting: 'Contact Email', Value: email, Description: 'Primary operator email' },
+    { Setting: 'Phone', Value: String(opts.phone || '').trim(), Description: 'Official phone / WhatsApp' },
+    { Setting: 'Website', Value: String(opts.website || '').trim() || (isPersonal ? 'https://www.nebulyx.live' : ''), Description: 'Official company website URL' },
+    { Setting: 'Address', Value: String(opts.address || '').trim() || (isPersonal ? 'Bengaluru, Karnataka, India' : ''), Description: 'Business address shown on client invoices' },
+    { Setting: 'Tax ID / GSTIN', Value: String(opts.taxId || '').trim(), Description: 'Optional GSTIN / PAN / Tax ID on invoices' },
+    { Setting: 'Payment Details / UPI / Bank', Value: String(opts.paymentDetails || '').trim(), Description: 'UPI or bank details shown on invoices' },
     { Setting: 'Location', Value: opts.studioLocation || (isPersonal ? 'India' : 'Remote / Worldwide'), Description: 'Operating city or Remote' },
     { Setting: 'Primary Currency', Value: cur, Description: 'Default KPI reporting currency (INR, USD, EUR, GBP)' },
     { Setting: 'USD to INR Rate', Value: '85', Description: 'Exchange rate used to combine USD and INR KPIs' },
     { Setting: 'Tax Label', Value: cur === 'INR' ? 'GST' : 'Tax', Description: 'Label on payment summaries (GST, VAT, Tax)' },
     { Setting: 'Default Tax %', Value: '0', Description: 'Default tax percentage' },
     { Setting: 'Payment Terms (Days)', Value: '7', Description: 'Default days until payment due date' },
+    { Setting: 'Monthly Revenue Goal', Value: String(opts.monthlyGoal || (cur === 'INR' ? '100000' : '3000')), Description: 'Monthly collected revenue target in primary currency' },
     { Setting: 'Service Types', Value: services, Description: 'Comma-separated list of services offered' },
     { Setting: 'Team Members', Value: owner, Description: 'Comma-separated list of active team members' },
     { Setting: 'Theme Mode', Value: 'system', Description: 'system, light, or dark' },
@@ -1004,6 +1101,144 @@ function computePaymentStatus_(requested, due, paid) {
   if (paid > 0 && paid < due) return 'Partial';
   if (requested === 'Paid' && due === 0) return 'Paid';
   return requested === 'Overdue' ? 'Overdue' : 'Pending';
+}
+
+/* ===========================
+ * CRUD: TASKS & EXPENSES
+ * =========================== */
+function saveTask(payload) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var ss = getAppSpreadsheet_(true);
+    var sheet = ensureAppTab_(ss, 'Tasks', APP_SCHEMA.Tasks);
+    var title = String(payload.Title || '').trim();
+    if (!title) throw new Error('Task title is required.');
+
+    var record = {
+      'Task ID': String(payload['Task ID'] || '').trim(),
+      Title: title,
+      Status: String(payload.Status || 'To Do').trim() === 'Done' ? 'Done' : 'To Do',
+      Priority: String(payload.Priority || 'Normal').trim() === 'High' ? 'High' : 'Normal',
+      'Due Date': normalizeAppDate_(payload['Due Date']),
+      'Client ID': String(payload['Client ID'] || '').trim(),
+      'Job ID': String(payload['Job ID'] || '').trim(),
+      Notes: String(payload.Notes || '').trim(),
+      'Created Date': normalizeAppDate_(payload['Created Date']) || formatAppDateOnly_(new Date())
+    };
+
+    if (record['Task ID']) {
+      var found = findAppRowByKey_(sheet, 'Task ID', record['Task ID']);
+      if (found) {
+        record['Created Date'] = found.obj['Created Date'] || record['Created Date'];
+        updateAppRowAt_(sheet, APP_SCHEMA.Tasks, found.rowIndex, record);
+      } else {
+        appendAppObjects_(sheet, APP_SCHEMA.Tasks, [record]);
+      }
+    } else {
+      record['Task ID'] = generateAppNextId_(sheet, 'TSK', 0, 1001);
+      appendAppObjects_(sheet, APP_SCHEMA.Tasks, [record]);
+    }
+
+    SpreadsheetApp.flush();
+    return { ok: true, task: record };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function toggleTaskStatus(taskId, status) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var ss = getAppSpreadsheet_(true);
+    var sheet = ss.getSheetByName('Tasks');
+    if (!sheet) throw new Error('Tasks tab is missing.');
+    var found = findAppRowByKey_(sheet, 'Task ID', taskId);
+    if (!found) throw new Error('Task not found.');
+    var record = found.obj;
+    record.Status = String(status || '').trim() === 'Done' ? 'Done' : 'To Do';
+    updateAppRowAt_(sheet, APP_SCHEMA.Tasks, found.rowIndex, record);
+    SpreadsheetApp.flush();
+    return { ok: true, task: record };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteTask(taskId) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var ss = getAppSpreadsheet_(true);
+    var sheet = ss.getSheetByName('Tasks');
+    if (!sheet) throw new Error('Tasks tab is missing.');
+    var found = findAppRowByKey_(sheet, 'Task ID', taskId);
+    if (!found) throw new Error('Task not found.');
+    sheet.deleteRow(found.rowIndex);
+    SpreadsheetApp.flush();
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function saveExpense(payload) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var ss = getAppSpreadsheet_(true);
+    var sheet = ensureAppTab_(ss, 'Expenses', APP_SCHEMA.Expenses);
+    var desc = String(payload.Description || '').trim();
+    if (!desc) throw new Error('Expense description is required.');
+    var amt = roundApp2_(Math.max(0, Number(payload.Amount || 0)));
+
+    var record = {
+      'Expense ID': String(payload['Expense ID'] || '').trim(),
+      Description: desc,
+      Category: String(payload.Category || 'SaaS & Tools').trim(),
+      Currency: String(payload.Currency || 'INR').trim().toUpperCase(),
+      Amount: amt,
+      Date: normalizeAppDate_(payload.Date) || formatAppDateOnly_(new Date()),
+      Recurring: String(payload.Recurring || 'One-time').trim(),
+      'Payment Method': String(payload['Payment Method'] || 'Card').trim(),
+      Notes: String(payload.Notes || '').trim()
+    };
+
+    if (record['Expense ID']) {
+      var found = findAppRowByKey_(sheet, 'Expense ID', record['Expense ID']);
+      if (found) {
+        updateAppRowAt_(sheet, APP_SCHEMA.Expenses, found.rowIndex, record);
+      } else {
+        appendAppObjects_(sheet, APP_SCHEMA.Expenses, [record]);
+      }
+    } else {
+      record['Expense ID'] = generateAppNextId_(sheet, 'EXP', 0, 1001);
+      appendAppObjects_(sheet, APP_SCHEMA.Expenses, [record]);
+    }
+
+    SpreadsheetApp.flush();
+    return { ok: true, expense: record };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteExpense(expenseId) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var ss = getAppSpreadsheet_(true);
+    var sheet = ss.getSheetByName('Expenses');
+    if (!sheet) throw new Error('Expenses tab is missing.');
+    var found = findAppRowByKey_(sheet, 'Expense ID', expenseId);
+    if (!found) throw new Error('Expense not found.');
+    sheet.deleteRow(found.rowIndex);
+    SpreadsheetApp.flush();
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /* ===========================

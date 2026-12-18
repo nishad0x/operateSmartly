@@ -1,5 +1,5 @@
-import React from 'react';
-import { X, ExternalLink } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, ExternalLink, Plus, Check } from 'lucide-react';
 import {
   JOB_STAGES,
   formatDateShort,
@@ -10,25 +10,35 @@ import {
   initials,
   getPaymentEffectiveStatus,
   stagePillClass,
-  paymentPillClass
+  paymentPillClass,
+  parseJobChecklist,
+  toggleChecklistLine,
+  appendChecklistLine
 } from '../data/mockAndGasBridge';
 
 export function JobDrawer({
   job,
   client,
   payments,
+  tasks = [],
   onClose,
   onMoveStage,
   onToggleRework,
+  onUpdateJobNotes,
+  onCreate5050Split,
+  onToggleTask,
+  onNewTaskForJob,
   onEdit,
   onDelete,
   onOpenClient,
   onNewPaymentForJob,
   onOpenPayment
 }) {
+  const [newCheckItem, setNewCheckItem] = useState('');
   if (!job) return null;
   const wa = client ? whatsappUrl(client['Phone / WhatsApp']) : '';
   const isRework = String(job.Rework || 'No').toLowerCase() === 'yes';
+  const { items: checklistItems, plainNotes } = parseJobChecklist(job.Notes);
 
   return (
     <div className="overlay drawer" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -131,20 +141,98 @@ export function JobDrawer({
             </div>
           )}
 
-          {job.Notes && (
+          <div style={{ marginBottom: 18 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span className="field-label">Deliverables Checklist ({checklistItems.filter((x) => x.done).length}/{checklistItems.length})</span>
+            </div>
+            <div className="checklist-box">
+              {checklistItems.length > 0 ? (
+                checklistItems.map((item) => (
+                  <label key={item.lineIndex} className={`checklist-item ${item.done ? 'checked' : ''}`}>
+                    <input
+                      type="checkbox"
+                      checked={item.done}
+                      onChange={() => onUpdateJobNotes(job, toggleChecklistLine(job.Notes, item.lineIndex))}
+                    />
+                    <span>{item.text}</span>
+                  </label>
+                ))
+              ) : (
+                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Add deliverable milestones to track build progress.</div>
+              )}
+              <form
+                className="checklist-add-row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newCheckItem.trim()) return;
+                  onUpdateJobNotes(job, appendChecklistLine(job.Notes, newCheckItem));
+                  setNewCheckItem('');
+                }}
+              >
+                <input
+                  className="input"
+                  style={{ minHeight: 34, padding: '6px 12px', fontSize: 13, background: 'var(--bg-page)' }}
+                  placeholder="Add deliverable step…"
+                  value={newCheckItem}
+                  onChange={(e) => setNewCheckItem(e.target.value)}
+                />
+                <button type="submit" className="btn btn-subtle btn-sm" disabled={!newCheckItem.trim()}>Add</button>
+              </form>
+            </div>
+          </div>
+
+          {plainNotes && (
             <div style={{ marginBottom: 18 }}>
               <div className="field-label" style={{ marginBottom: 6 }}>Notes</div>
               <div className="bento-card" style={{ padding: 14, fontSize: 13.5, whiteSpace: 'pre-wrap' }}>
-                {job.Notes}
+                {plainNotes}
               </div>
             </div>
           )}
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <strong style={{ fontSize: 14.5 }}>Payments ({payments.length})</strong>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => onNewPaymentForJob(job)}>
-              + Add Payment
+            <strong style={{ fontSize: 14.5 }}>Tasks ({tasks.length})</strong>
+            <button type="button" className="btn btn-subtle btn-sm" onClick={() => onNewTaskForJob(job)}>
+              <Plus size={13} /> Task
             </button>
+          </div>
+          {tasks.length > 0 && (
+            <div className="surface-list" style={{ marginBottom: 18 }}>
+              {tasks.map((t) => {
+                const isDone = t.Status === 'Done';
+                return (
+                  <div key={t['Task ID']} className="list-item" style={{ padding: '10px 14px' }}>
+                    <button
+                      type="button"
+                      className={`task-check-btn ${isDone ? 'checked' : ''}`}
+                      onClick={() => onToggleTask(t['Task ID'], isDone ? 'To Do' : 'Done')}
+                    >
+                      {isDone && <Check size={12} strokeWidth={3} />}
+                    </button>
+                    <div className="list-main">
+                      <div style={{ fontSize: 13.5, fontWeight: 600, textDecoration: isDone ? 'line-through' : 'none', opacity: isDone ? 0.6 : 1 }}>
+                        {t.Title}
+                      </div>
+                      {t['Due Date'] && <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>Due {formatDateShort(t['Due Date'])}</div>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+            <strong style={{ fontSize: 14.5 }}>Payments ({payments.length})</strong>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {Number(job['Quoted Amount']) > 0 && payments.length === 0 && (
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => onCreate5050Split(job)}>
+                  50/50 Split
+                </button>
+              )}
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => onNewPaymentForJob(job)}>
+                + Add Payment
+              </button>
+            </div>
           </div>
 
           {payments.length > 0 ? (
@@ -337,48 +425,107 @@ export function PaymentDrawer({
         </div>
 
         <div className="panel-body">
-          <div className="bento-card" style={{ padding: 22 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
+          <div className="invoice-sheet">
+            <div className="invoice-header">
               <div>
-                <div style={{ fontSize: 17, fontWeight: 700 }}>{settingsMap['Organization Name'] || 'operateSmartly'}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>{settingsMap['Contact Email'] || ''}</div>
+                <div className="invoice-brand-name">{settingsMap['Organization Name'] || 'operateSmartly'}</div>
+                {settingsMap['Tagline / Bio'] && (
+                  <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>{settingsMap['Tagline / Bio']}</div>
+                )}
+                <div className="invoice-brand-meta">
+                  {settingsMap.Address && <div>{settingsMap.Address}</div>}
+                  <div>
+                    {[settingsMap['Contact Email'], settingsMap.Phone, settingsMap.Website].filter(Boolean).join(' · ')}
+                  </div>
+                  {settingsMap['Tax ID / GSTIN'] && <div>Tax ID: {settingsMap['Tax ID / GSTIN']}</div>}
+                </div>
               </div>
-              <span className={`pill ${paymentPillClass(st)}`}>{st}</span>
-            </div>
-
-            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 14, marginBottom: 14 }}>
-              <div className="field-label">Billed To</div>
-              <div style={{ fontWeight: 700, fontSize: 15, marginTop: 2 }}>
-                {client ? (client['Company / Brand'] || client['Client Name']) : payment['Client ID']}
-              </div>
-              {job && <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 2 }}>Job: {job['Job Title']}</div>}
-            </div>
-
-            <div className="meta-grid" style={{ marginBottom: 14 }}>
-              <div className="meta-tile" style={{ background: 'var(--bg-page)' }}>
-                <div className="meta-label">Due Date</div>
-                <div className="meta-value num">{formatDateShort(payment['Due Date'])}</div>
-              </div>
-              <div className="meta-tile" style={{ background: 'var(--bg-page)' }}>
-                <div className="meta-label">Method</div>
-                <div className="meta-value">{payment['Payment Method'] || '—'}</div>
+              <div className="invoice-badge-block">
+                <div className="invoice-doc-title">Official Invoice</div>
+                <div className="invoice-id-label num">{payment['Payment ID']}</div>
+                <div style={{ marginTop: 6 }}>
+                  <span className={`pill ${paymentPillClass(st)}`}>{st}</span>
+                </div>
               </div>
             </div>
 
-            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
-                <span>{payment['Milestone / Description']}</span>
-                <strong className="num">{formatMoney(payment['Amount Due'], payment.Currency)}</strong>
+            <div className="invoice-parties">
+              <div>
+                <div className="field-label">Billed To</div>
+                <div style={{ fontWeight: 700, fontSize: 14.5, marginTop: 4 }}>
+                  {client ? (client['Company / Brand'] || client['Client Name']) : payment['Client ID']}
+                </div>
+                {client && (
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
+                    {[client['Client Name'], client.Email, client['Phone / WhatsApp'], client['Location / Timezone']].filter(Boolean).join(' · ')}
+                  </div>
+                )}
+                {job && <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 4 }}>Project: {job['Job Title']}</div>}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', color: 'var(--ink-secondary)' }}>
-                <span>Paid</span>
+
+              <div style={{ textAlign: 'right' }}>
+                <div className="field-label">Due Date</div>
+                <div className="num" style={{ fontWeight: 600, fontSize: 13.5, marginTop: 4 }}>
+                  {formatDateShort(payment['Due Date'])}
+                </div>
+                {payment['Paid Date'] && (
+                  <>
+                    <div className="field-label" style={{ marginTop: 8 }}>Paid Date</div>
+                    <div className="num" style={{ fontWeight: 600, fontSize: 13.5 }}>{formatDateShort(payment['Paid Date'])}</div>
+                  </>
+                )}
+                <div className="field-label" style={{ marginTop: 8 }}>Payment Method</div>
+                <div style={{ fontSize: 13 }}>{payment['Payment Method'] || 'Bank Transfer / UPI'}</div>
+              </div>
+            </div>
+
+            <table className="invoice-line-table">
+              <thead>
+                <tr>
+                  <th>Milestone / Description</th>
+                  <th style={{ textAlign: 'right' }}>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <div style={{ fontWeight: 600 }}>{payment['Milestone / Description']}</div>
+                    {payment.Notes && <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 3 }}>{payment.Notes}</div>}
+                  </td>
+                  <td style={{ textAlign: 'right', fontWeight: 700 }} className="num">
+                    {formatMoney(payment['Amount Due'], payment.Currency)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div className="invoice-totals">
+              {Number(settingsMap['Default Tax %'] || 0) > 0 && (
+                <div className="invoice-total-row" style={{ color: 'var(--ink-secondary)', fontSize: 12.5 }}>
+                  <span>{settingsMap['Tax Label'] || 'Tax'} note</span>
+                  <span>Includes {settingsMap['Default Tax %']}% standard rate</span>
+                </div>
+              )}
+              <div className="invoice-total-row">
+                <span>Subtotal</span>
+                <span className="num">{formatMoney(payment['Amount Due'], payment.Currency)}</span>
+              </div>
+              <div className="invoice-total-row" style={{ color: 'var(--ink-secondary)' }}>
+                <span>Amount Paid</span>
                 <span className="num">{formatMoney(payment['Amount Paid'], payment.Currency)}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0 0', marginTop: 6, borderTop: '1px solid var(--border-subtle)', fontSize: 16, fontWeight: 700 }}>
+              <div className="invoice-total-row grand">
                 <span>Balance Due</span>
                 <span className="num">{formatMoney(bal, payment.Currency)}</span>
               </div>
             </div>
+
+            {settingsMap['Payment Details / UPI / Bank'] && (
+              <div className="invoice-pay-box">
+                <strong style={{ color: 'var(--ink-primary)' }}>Payment Instructions:</strong>{' '}
+                {settingsMap['Payment Details / UPI / Bank']}
+              </div>
+            )}
           </div>
 
           <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>

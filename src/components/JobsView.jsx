@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Search } from 'lucide-react';
 import {
   JOB_STAGES,
@@ -8,7 +8,8 @@ import {
   formatDateShort,
   formatMoney,
   toPrimaryCurrency,
-  stagePillClass
+  stagePillClass,
+  parseJobChecklist
 } from '../data/mockAndGasBridge';
 
 function dueLabel(due, isOpen, today) {
@@ -39,6 +40,9 @@ export default function JobsView({
   onDeleteJob,
   onMoveStage
 }) {
+  const [dragJobId, setDragJobId] = useState(null);
+  const [dragOverStage, setDragOverStage] = useState('');
+
   const today = todayIso();
   const weekAhead = addDaysIso(7);
   const q = search.trim().toLowerCase();
@@ -80,12 +84,28 @@ export default function JobsView({
     const isOpen = Boolean(OPEN_STAGES[j.Stage]);
     const dueTag = dueLabel(j['Due Date'], isOpen, today);
     const isRework = String(j.Rework || 'No').toLowerCase() === 'yes';
+    const { items: checklistItems } = parseJobChecklist(j.Notes);
+    const checklistDone = checklistItems.filter((x) => x.done).length;
 
     return (
       <div
         key={j['Job ID']}
-        className="bento-card clickable"
-        style={{ padding: compact ? 16 : 20 }}
+        className={`bento-card clickable ${compact ? 'kanban-card' : ''}`}
+        draggable={compact}
+        onDragStart={(e) => {
+          setDragJobId(j['Job ID']);
+          try {
+            e.dataTransfer.setData('text/plain', j['Job ID']);
+            e.dataTransfer.effectAllowed = 'move';
+          } catch {
+            // ignore in synthetic environments
+          }
+        }}
+        onDragEnd={() => {
+          setDragJobId(null);
+          setDragOverStage('');
+        }}
+        style={{ padding: compact ? 16 : 20, opacity: dragJobId === j['Job ID'] ? 0.55 : 1 }}
         onClick={() => onOpenJob(j['Job ID'])}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
@@ -106,6 +126,9 @@ export default function JobsView({
           {j['Service Type'] && <span className="pill pill-neutral">{j['Service Type']}</span>}
           {dueTag && <span className={`pill ${dueTag.cls} num`}>{dueTag.text}</span>}
           {isRework && <span className="pill pill-amber">Rework</span>}
+          {checklistItems.length > 0 && (
+            <span className="pill pill-neutral num">{checklistDone}/{checklistItems.length} steps</span>
+          )}
         </div>
 
         <div
@@ -253,7 +276,24 @@ export default function JobsView({
           {visibleStages.map((st) => {
             const group = filtered.filter((j) => (j.Stage || 'Enquiry') === st);
             return (
-              <div key={st} className="board-col">
+              <div
+                key={st}
+                className={`board-col kanban-col ${dragOverStage === st ? 'drag-over' : ''}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (dragOverStage !== st) setDragOverStage(st);
+                }}
+                onDragLeave={() => {
+                  if (dragOverStage === st) setDragOverStage('');
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const id = e.dataTransfer?.getData('text/plain') || dragJobId;
+                  setDragOverStage('');
+                  setDragJobId(null);
+                  if (id) onMoveStage(id, st);
+                }}
+              >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span className={`pill ${stagePillClass(st)}`}>{st}</span>

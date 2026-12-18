@@ -1236,3 +1236,324 @@ a {
     display: none !important;
   }
 }
+
+
+/* Active utility button in top header */
+.btn-subtle.active-utility {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  border-color: var(--cta-bg);
+}
+
+/* Official Startup Goal & Cashflow Pulse */
+.goal-track {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--border-subtle);
+  overflow: hidden;
+  margin-top: 10px;
+}
+
+.goal-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  transition: width 0.35s var(--ease);
+}
+
+.goal-fill.complete {
+  background: var(--status-green-ink);
+}
+
+.cashflow-split {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .cashflow-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cashflow-cell {
+  background: var(--bg-page);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+}
+
+.cashflow-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+.cashflow-val {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin-top: 4px;
+}
+
+/* Tasks & Deliverable Checklists */
+.task-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  transition: background 0.14s var(--ease), opacity 0.14s var(--ease);
+}
+
+.task-row:hover {
+  background: var(--bg-surface-hover);
+}
+
+.task-row.done {
+  opacity: 0.62;
+}
+
+.task-check-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-page);
+  color: var(--cta-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+  cursor: pointer;
+  transition: all 0.15s var(--ease);
+}
+
+.task-check-btn.checked {
+  background: var(--cta-bg);
+  border-color: var(--cta-bg);
+}
+
+.task-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink-primary);
+}
+
+.task-row.done .task-title {
+  text-decoration: line-through;
+  color: var(--ink-muted);
+}
+
+.checklist-box {
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.checklist-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--cta-bg);
+  cursor: pointer;
+}
+
+.checklist-item.checked span {
+  text-decoration: line-through;
+  color: var(--ink-muted);
+}
+
+.checklist-add-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* Kanban Drag & Drop */
+.kanban-col {
+  transition: background 0.15s var(--ease), outline-color 0.15s var(--ease);
+}
+
+.kanban-col.drag-over {
+  background: var(--accent-soft);
+  outline: 1.5px dashed var(--accent);
+}
+
+.kanban-card[draggable="true"] {
+  cursor: grab;
+}
+
+.kanban-card[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+/* Branded Official Invoice Sheet */
+.invoice-sheet {
+  background: var(--bg-page);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.invoice-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.invoice-brand-name {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.invoice-brand-meta {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+.invoice-badge-block {
+  text-align: right;
+}
+
+.invoice-doc-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-muted);
+}
+
+.invoice-id-label {
+  font-size: 16px;
+  font-weight: 700;
+  margin-top: 3px;
+}
+
+.invoice-parties {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.invoice-line-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.invoice-line-table th {
+  text-align: left;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.invoice-line-table td {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: top;
+}
+
+.invoice-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+  font-size: 13.5px;
+}
+
+.invoice-total-row {
+  display: flex;
+  justify-content: space-between;
+  width: min(100%, 240px);
+}
+
+.invoice-total-row.grand {
+  font-size: 16px;
+  font-weight: 700;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-strong);
+}
+
+.invoice-pay-box {
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+/* Startup Setup Checklist Banner */
+.setup-banner {
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  border: 1px solid var(--border-subtle);
+}
+
+.setup-check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.setup-check-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s var(--ease);
+}
+
+.setup-check-pill:hover {
+  border-color: var(--ink-primary);
+}
+
+.setup-check-pill.done {
+  color: var(--ink-muted);
+}
+
+@media print {
+  .invoice-sheet {
+    border: none;
+    padding: 0;
+  }
+}

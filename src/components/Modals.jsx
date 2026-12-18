@@ -5,6 +5,9 @@ import {
   CURRENCIES,
   PAYMENT_METHODS,
   DEFAULT_SERVICES,
+  TASK_PRIORITIES,
+  EXPENSE_CATEGORIES,
+  EXPENSE_RECURRING,
   todayIso,
   addDaysIso,
   formatMoney,
@@ -608,14 +611,242 @@ export function SetupSheetModal({ health, isGas, onLinkSheet, onInitialize, onCl
         </form>
         <div className="panel-foot">
           <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
-          <button type="submit" form="setup-sheet-form" className="btn btn-primary">Create 4-Tab Sheet</button>
+          <button type="submit" form="setup-sheet-form" className="btn btn-primary">Initialize Workspace Sheet</button>
         </div>
       </div>
     </div>
   );
 }
 
-export function QuickSearchModal({ jobs, clients, payments, onClose, onSelectJob, onSelectClient, onSelectPayment }) {
+export function TaskFormModal({ initial = {}, clients = [], jobs = [], onClose, onSave }) {
+  const [form, setForm] = useState({
+    'Task ID': initial['Task ID'] || '',
+    Title: initial.Title || '',
+    Status: initial.Status === 'Done' ? 'Done' : 'To Do',
+    Priority: initial.Priority === 'High' ? 'High' : 'Normal',
+    'Due Date': initial['Due Date'] || todayIso(),
+    'Client ID': initial['Client ID'] || '',
+    'Job ID': initial['Job ID'] || '',
+    Notes: initial.Notes || ''
+  });
+  const [error, setError] = useState('');
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.Title.trim()) {
+      setError('Task title is required.');
+      return;
+    }
+    onSave(form);
+  };
+
+  return (
+    <div className="overlay modal" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="panel" style={{ maxWidth: 480 }} role="dialog" aria-modal="true">
+        <div className="panel-head">
+          <h2 className="panel-title">{form['Task ID'] ? `Edit Task · ${form['Task ID']}` : 'New Task'}</h2>
+          <button type="button" className="btn btn-subtle btn-icon" onClick={onClose}><X size={17} /></button>
+        </div>
+        <form id="task-modal-form" className="panel-body form-stack" onSubmit={submit}>
+          <div className="field">
+            <label className="field-label">Task Title *</label>
+            <input
+              className="input"
+              placeholder="e.g. Send staging Loom walkthrough to Aarav"
+              value={form.Title}
+              onChange={(e) => {
+                setError('');
+                setForm({ ...form, Title: e.target.value });
+              }}
+              autoFocus
+            />
+            {error && <div className="err-text">{error}</div>}
+          </div>
+
+          <div className="form-2">
+            <div className="field">
+              <label className="field-label">Priority</label>
+              <select className="select" value={form.Priority} onChange={(e) => setForm({ ...form, Priority: e.target.value })}>
+                {TASK_PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <label className="field-label">Due Date</label>
+              <input className="input" type="date" value={form['Due Date']} onChange={(e) => setForm({ ...form, 'Due Date': e.target.value })} />
+            </div>
+          </div>
+
+          <div className="form-2">
+            <div className="field">
+              <label className="field-label">Linked Client</label>
+              <select className="select" value={form['Client ID']} onChange={(e) => setForm({ ...form, 'Client ID': e.target.value })}>
+                <option value="">None / General</option>
+                {clients.map((c) => (
+                  <option key={c['Client ID']} value={c['Client ID']}>
+                    {c['Company / Brand'] || c['Client Name']}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label className="field-label">Linked Job</label>
+              <select
+                className="select"
+                value={form['Job ID']}
+                onChange={(e) => {
+                  const jb = jobs.find((j) => j['Job ID'] === e.target.value);
+                  setForm({ ...form, 'Job ID': e.target.value, 'Client ID': jb ? jb['Client ID'] : form['Client ID'] });
+                }}
+              >
+                <option value="">None</option>
+                {jobs.map((j) => (
+                  <option key={j['Job ID']} value={j['Job ID']}>
+                    {j['Job ID']} · {j['Job Title']}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="field">
+            <label className="field-label">Notes</label>
+            <textarea className="textarea" placeholder="Optional details or links…" value={form.Notes} onChange={(e) => setForm({ ...form, Notes: e.target.value })} />
+          </div>
+        </form>
+        <div className="panel-foot">
+          <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
+          <button type="submit" form="task-modal-form" className="btn btn-primary">Save Task</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ExpenseFormModal({ initial = {}, settingsMap = {}, onClose, onSave }) {
+  const primaryCur = String(settingsMap['Primary Currency'] || 'INR').toUpperCase();
+  const [form, setForm] = useState({
+    'Expense ID': initial['Expense ID'] || '',
+    Description: initial.Description || '',
+    Category: initial.Category || EXPENSE_CATEGORIES[0],
+    Currency: initial.Currency || primaryCur,
+    Amount: initial.Amount ?? '',
+    Date: initial.Date || todayIso(),
+    Recurring: initial.Recurring || 'One-time',
+    'Payment Method': initial['Payment Method'] || 'Card',
+    Notes: initial.Notes || ''
+  });
+  const [error, setError] = useState('');
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.Description.trim()) {
+      setError('Description is required.');
+      return;
+    }
+    if (form.Amount === '' || Number(form.Amount) <= 0) {
+      setError('Amount must be greater than zero.');
+      return;
+    }
+    onSave(form);
+  };
+
+  return (
+    <div className="overlay modal" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="panel" style={{ maxWidth: 480 }} role="dialog" aria-modal="true">
+        <div className="panel-head">
+          <h2 className="panel-title">{form['Expense ID'] ? `Edit Expense · ${form['Expense ID']}` : 'Log Startup Expense'}</h2>
+          <button type="button" className="btn btn-subtle btn-icon" onClick={onClose}><X size={17} /></button>
+        </div>
+        <form id="expense-modal-form" className="panel-body form-stack" onSubmit={submit}>
+          <div className="field">
+            <label className="field-label">Description *</label>
+            <input
+              className="input"
+              placeholder="e.g. Google Workspace, Domain, Figma, Freelancer"
+              value={form.Description}
+              onChange={(e) => {
+                setError('');
+                setForm({ ...form, Description: e.target.value });
+              }}
+              autoFocus
+            />
+          </div>
+
+          <div className="form-2">
+            <div className="field">
+              <label className="field-label">Category</label>
+              <select className="select" value={form.Category} onChange={(e) => setForm({ ...form, Category: e.target.value })}>
+                {EXPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <label className="field-label">Cadence</label>
+              <select className="select" value={form.Recurring} onChange={(e) => setForm({ ...form, Recurring: e.target.value })}>
+                {EXPENSE_RECURRING.map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <label className="field-label">Amount *</label>
+              <div style={{ display: 'grid', gridTemplateColumns: '90px 1fr', gap: 8 }}>
+                <select className="select" value={form.Currency} onChange={(e) => setForm({ ...form, Currency: e.target.value })}>
+                  {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <input
+                  className="input"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="0.00"
+                  value={form.Amount}
+                  onChange={(e) => {
+                    setError('');
+                    setForm({ ...form, Amount: e.target.value });
+                  }}
+                />
+              </div>
+            </div>
+            <div className="field">
+              <label className="field-label">Date</label>
+              <input className="input" type="date" value={form.Date} onChange={(e) => setForm({ ...form, Date: e.target.value })} />
+            </div>
+          </div>
+
+          {error && <div className="err-text">{error}</div>}
+
+          <div className="field">
+            <label className="field-label">Payment Method</label>
+            <select className="select" value={form['Payment Method']} onChange={(e) => setForm({ ...form, 'Payment Method': e.target.value })}>
+              {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </div>
+
+          <div className="field">
+            <label className="field-label">Notes</label>
+            <textarea className="textarea" placeholder="Vendor invoice ref or tax note…" value={form.Notes} onChange={(e) => setForm({ ...form, Notes: e.target.value })} />
+          </div>
+        </form>
+        <div className="panel-foot">
+          <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
+          <button type="submit" form="expense-modal-form" className="btn btn-primary">Save Expense</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function QuickSearchModal({
+  jobs = [],
+  tasks = [],
+  clients = [],
+  payments = [],
+  expenses = [],
+  onClose,
+  onSelectJob,
+  onSelectTask,
+  onSelectClient,
+  onSelectPayment,
+  onSelectExpense
+}) {
   const [query, setQuery] = useState('');
   const inputRef = useRef(null);
 
@@ -630,6 +861,11 @@ export function QuickSearchModal({ jobs, clients, payments, onClose, onSelectJob
       hits.push({ kind: 'job', id: j['Job ID'], title: j['Job Title'], sub: `${j['Job ID']} · ${j['Client Name'] || ''}`, badge: j.Stage, cls: stagePillClass(j.Stage) });
     }
   });
+  tasks.forEach((t) => {
+    if (!q || `${t['Task ID']} ${t.Title} ${t.Notes || ''}`.toLowerCase().includes(q)) {
+      hits.push({ kind: 'task', id: t['Task ID'], title: t.Title, sub: `Task · ${t['Due Date'] || 'Anytime'}`, badge: t.Status, cls: t.Status === 'Done' ? 'pill-green' : t.Priority === 'High' ? 'pill-red' : 'pill-neutral' });
+    }
+  });
   clients.forEach((c) => {
     const label = c['Company / Brand'] || c['Client Name'];
     if (!q || `${c['Client ID']} ${label} ${c['Client Name']}`.toLowerCase().includes(q)) {
@@ -642,6 +878,11 @@ export function QuickSearchModal({ jobs, clients, payments, onClose, onSelectJob
       hits.push({ kind: 'payment', id: p['Payment ID'], title: p['Milestone / Description'], sub: `${p['Payment ID']} · ${formatMoney(p['Amount Due'], p.Currency)}`, badge: st, cls: paymentPillClass(st) });
     }
   });
+  expenses.forEach((ex) => {
+    if (!q || `${ex['Expense ID']} ${ex.Description} ${ex.Category}`.toLowerCase().includes(q)) {
+      hits.push({ kind: 'expense', id: ex['Expense ID'], title: ex.Description, sub: `${ex['Expense ID']} · −${formatMoney(ex.Amount, ex.Currency)}`, badge: ex.Category, cls: 'pill-neutral' });
+    }
+  });
 
   return (
     <div className="overlay modal" style={{ alignItems: 'flex-start', paddingTop: '12vh' }} onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -652,7 +893,7 @@ export function QuickSearchModal({ jobs, clients, payments, onClose, onSelectJob
             ref={inputRef}
             className="input"
             style={{ border: 'none', minHeight: 30, padding: 0 }}
-            placeholder="Search jobs, clients, or payments…"
+            placeholder="Search jobs, tasks, clients, payments, or expenses…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -662,7 +903,7 @@ export function QuickSearchModal({ jobs, clients, payments, onClose, onSelectJob
           {hits.length === 0 ? (
             <div style={{ padding: '32px 18px', textAlign: 'center', color: 'var(--ink-secondary)' }}>No matches found.</div>
           ) : (
-            hits.slice(0, 10).map((h) => (
+            hits.slice(0, 12).map((h) => (
               <div
                 key={`${h.kind}-${h.id}`}
                 className="list-item clickable"
@@ -670,8 +911,10 @@ export function QuickSearchModal({ jobs, clients, payments, onClose, onSelectJob
                 onClick={() => {
                   onClose();
                   if (h.kind === 'job') onSelectJob(h.id);
+                  else if (h.kind === 'task') onSelectTask(h.id);
                   else if (h.kind === 'client') onSelectClient(h.id);
-                  else onSelectPayment(h.id);
+                  else if (h.kind === 'payment') onSelectPayment(h.id);
+                  else onSelectExpense(h.id);
                 }}
               >
                 <div className="list-main">

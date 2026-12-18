@@ -1,12 +1,12 @@
 import React from 'react';
-import { Home, Briefcase, Users, CreditCard, Settings, Search, Sun, Moon, Monitor, Plus } from 'lucide-react';
+import { Home, Briefcase, CheckSquare, Users, Wallet, Settings, Search, Sun, Moon, Monitor, Plus } from 'lucide-react';
 
 const NAV_ITEMS = [
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'jobs', label: 'Jobs', Icon: Briefcase },
+  { id: 'tasks', label: 'Tasks', Icon: CheckSquare },
   { id: 'clients', label: 'Clients', Icon: Users },
-  { id: 'payments', label: 'Payments', Icon: CreditCard },
-  { id: 'settings', label: 'Settings', Icon: Settings }
+  { id: 'finance', label: 'Finance', Icon: Wallet }
 ];
 
 export default function HeaderNav({
@@ -14,6 +14,7 @@ export default function HeaderNav({
   onNavigate,
   workspaceName,
   openJobsCount,
+  openTasksCount,
   duePaymentsCount,
   theme,
   onCycleTheme,
@@ -37,7 +38,7 @@ export default function HeaderNav({
 
           <nav className="top-nav" aria-label="Primary Navigation">
             {NAV_ITEMS.map(({ id, label }) => {
-              const count = id === 'jobs' ? openJobsCount : id === 'payments' ? duePaymentsCount : 0;
+              const count = id === 'jobs' ? openJobsCount : id === 'tasks' ? openTasksCount : id === 'finance' ? duePaymentsCount : 0;
               return (
                 <button
                   key={id}
@@ -70,6 +71,15 @@ export default function HeaderNav({
               aria-label={`Switch theme (current: ${theme})`}
             >
               <ThemeIcon size={16} strokeWidth={2} />
+            </button>
+            <button
+              type="button"
+              className={`btn btn-subtle btn-icon ${view === 'settings' ? 'active-utility' : ''}`}
+              onClick={() => onNavigate('settings')}
+              title="Workspace Settings"
+              aria-label="Workspace Settings"
+            >
+              <Settings size={16} strokeWidth={2} />
             </button>
             <button
               type="button"

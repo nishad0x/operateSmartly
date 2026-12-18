@@ -1,7 +1,7 @@
 /**
- * operateSmartly — Operations Sheet Setup Script
- * Builds 4 tabs: Clients, Jobs, Payments, Settings
- * Includes headers, dropdown validations, subtle conditional formatting, and sample data.
+ * operateSmartly — Official Workspace Sheet Setup Script
+ * Builds core tabs (Clients, Jobs, Payments, Settings) + startup ops tabs (Tasks, Expenses).
+ * Includes headers, dropdown validations, subtle conditional formatting, and starter sample data.
  * Safe to re-run: existing data rows are preserved unless you run resetOperationsSheetWithDemo().
  */
 
@@ -30,6 +30,10 @@ const SETUP_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP'];
 const SETUP_YES_NO = ['Yes', 'No'];
 const SETUP_PAYMENT_STATUSES = ['Pending', 'Partial', 'Paid', 'Overdue', 'Cancelled'];
 const SETUP_PAYMENT_METHODS = ['Bank Transfer', 'UPI', 'Stripe', 'Wise', 'Card', 'Cash', 'Other'];
+const SETUP_TASK_STATUSES = ['To Do', 'Done'];
+const SETUP_TASK_PRIORITIES = ['High', 'Normal'];
+const SETUP_EXPENSE_CATEGORIES = ['SaaS & Tools', 'Contractors', 'Marketing', 'Infrastructure', 'Office & Tax', 'Other'];
+const SETUP_EXPENSE_RECURRING = ['One-time', 'Monthly', 'Yearly'];
 
 /**
  * Adds a simple menu inside Google Sheets after setup.
@@ -136,17 +140,55 @@ function runSheetSetup_(overwriteSampleData) {
     overwriteSampleData
   );
 
+  var tasksSheet = ensureConfiguredSheet_(
+    ss,
+    'Tasks',
+    [
+      'Task ID',
+      'Title',
+      'Status',
+      'Priority',
+      'Due Date',
+      'Client ID',
+      'Job ID',
+      'Notes',
+      'Created Date'
+    ],
+    [100, 260, 100, 105, 120, 105, 105, 250, 120],
+    [0, 4, 5, 6, 8],
+    overwriteSampleData
+  );
+
+  var expensesSheet = ensureConfiguredSheet_(
+    ss,
+    'Expenses',
+    [
+      'Expense ID',
+      'Description',
+      'Category',
+      'Currency',
+      'Amount',
+      'Date',
+      'Recurring',
+      'Payment Method',
+      'Notes'
+    ],
+    [105, 240, 140, 95, 120, 120, 115, 140, 250],
+    [0, 5],
+    overwriteSampleData
+  );
+
   var settingsSheet = ensureConfiguredSheet_(
     ss,
     'Settings',
     ['Setting', 'Value', 'Description'],
-    [200, 280, 380],
+    [220, 300, 380],
     [0, 1],
     overwriteSampleData
   );
 
-  // Order tabs cleanly: Clients, Jobs, Payments, Settings
-  var orderedSheets = [clientsSheet, jobsSheet, paymentsSheet, settingsSheet];
+  // Order tabs cleanly
+  var orderedSheets = [clientsSheet, jobsSheet, paymentsSheet, tasksSheet, expensesSheet, settingsSheet];
   for (var i = 0; i < orderedSheets.length; i++) {
     ss.setActiveSheet(orderedSheets[i]);
     ss.moveActiveSheet(i + 1);
@@ -180,29 +222,42 @@ function runSheetSetup_(overwriteSampleData) {
   applyDropdownList_(paymentsSheet, 9, SETUP_PAYMENT_STATUSES, false);
   applyDropdownList_(paymentsSheet, 10, SETUP_PAYMENT_METHODS, true);
 
-  // Apply Clean Apple-Inspired Stage & Status Formatting
+  applyDropdownList_(tasksSheet, 3, SETUP_TASK_STATUSES, false);
+  applyDropdownList_(tasksSheet, 4, SETUP_TASK_PRIORITIES, false);
+  applyRangeDropdown_(tasksSheet, 6, clientsSheet.getRange('A2:A500'));
+  applyRangeDropdown_(tasksSheet, 7, jobsSheet.getRange('A2:A500'));
+
+  applyDropdownList_(expensesSheet, 3, SETUP_EXPENSE_CATEGORIES, true);
+  applyDropdownList_(expensesSheet, 4, SETUP_CURRENCIES, false);
+  applyDropdownList_(expensesSheet, 7, SETUP_EXPENSE_RECURRING, false);
+  applyDropdownList_(expensesSheet, 8, SETUP_PAYMENT_METHODS, true);
+
+  // Apply Stage & Status Formatting
   applyStageFormatting_(jobsSheet, 6);
   applyPaymentFormatting_(paymentsSheet, 9);
 
   // Currency number formatting
   jobsSheet.getRange('I2:I500').setNumberFormat('#,##0.00');
   paymentsSheet.getRange('F2:H500').setNumberFormat('#,##0.00');
+  expensesSheet.getRange('E2:E500').setNumberFormat('#,##0.00');
 
   // Seed Sample Data only when empty (or reset requested)
   seedClientsIfEmpty_(clientsSheet);
   seedJobsIfEmpty_(jobsSheet);
   seedPaymentsIfEmpty_(paymentsSheet);
+  seedTasksIfEmpty_(tasksSheet);
+  seedExpensesIfEmpty_(expensesSheet);
   seedSettingsIfEmpty_(settingsSheet);
 
   ss.setActiveSheet(jobsSheet);
   SpreadsheetApp.flush();
 
   try {
-    ss.toast('Clients, Jobs, Payments, and Settings tabs are ready.', 'operateSmartly Setup', 6);
+    ss.toast('Clients, Jobs, Payments, Tasks, Expenses, and Settings tabs are ready.', 'operateSmartly Setup', 6);
   } catch (e) {
     // Ignore outside UI
   }
-  Logger.log('Setup complete: Clients, Jobs, Payments, and Settings configured.');
+  Logger.log('Setup complete: Clients, Jobs, Payments, Tasks, Expenses, and Settings configured.');
 }
 
 function ensureConfiguredSheet_(ss, name, headers, widths, textColIndices, clearExistingRows) {
@@ -329,17 +384,43 @@ function seedPaymentsIfEmpty_(sheet) {
   sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
 }
 
+function seedTasksIfEmpty_(sheet) {
+  if (sheet.getLastRow() > 1) return;
+  var today = formatSetupDate_(0);
+  var rows = [
+    ['TSK-1001', 'Follow up with Studio Kinetix on staging sign-off', 'To Do', 'High', today, 'CLI-1001', 'JOB-1001', 'Share staging feedback checklist before Friday sync.', today],
+    ['TSK-1002', 'Send payment reminder for Vela Digital proposal & audit', 'To Do', 'Normal', formatSetupDate_(1), 'CLI-1002', 'JOB-1003', 'Confirm discovery call slot.', today]
+  ];
+  sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
+}
+
+function seedExpensesIfEmpty_(sheet) {
+  if (sheet.getLastRow() > 1) return;
+  var rows = [
+    ['EXP-1001', 'Google Workspace & Domain Renewal', 'SaaS & Tools', 'INR', 1650, formatSetupDate_(-8), 'Monthly', 'Card', 'Official workspace email & domain.'],
+    ['EXP-1002', 'Cloud Hosting & Automation Credits', 'Infrastructure', 'INR', 2400, formatSetupDate_(-3), 'Monthly', 'UPI', 'Client staging servers and AI API usage.']
+  ];
+  sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
+}
+
 function seedSettingsIfEmpty_(sheet) {
   if (sheet.getLastRow() > 1) return;
   var rows = [
-    ['Organization Name', 'operateSmartly', 'Workspace name shown in app and payment summaries'],
-    ['Contact Email', 'nishad@operatesmartly.app', 'Primary operator email'],
+    ['Organization Name', 'operateSmartly', 'Official startup or company name shown on invoices and workspace'],
+    ['Tagline / Bio', 'AI, Web & Growth Operations Studio', 'Short one-line description shown on branded invoices'],
+    ['Contact Email', 'nishad@operatesmartly.app', 'Official operator email address'],
+    ['Phone', '+91 98765 43210', 'Business contact phone / WhatsApp'],
+    ['Website', 'https://www.nebulyx.live', 'Official company website URL'],
+    ['Address', 'Bengaluru, Karnataka, India', 'Business address printed on official invoices'],
+    ['Tax ID / GSTIN', '', 'Optional GSTIN / PAN / Tax registration ID printed on invoices'],
+    ['Payment Details / UPI / Bank', 'UPI: nishad@okaxis · Bank: HDFC Current A/C (on request)', 'Payment instructions printed on client invoices'],
     ['Location', 'India', 'Operating city or Remote / Worldwide'],
     ['Primary Currency', 'INR', 'Default reporting currency (INR, USD, EUR, GBP)'],
     ['USD to INR Rate', '85', 'Exchange rate used to combine USD and INR KPIs'],
     ['Tax Label', 'GST', 'Label on invoices (e.g. GST, VAT, Tax)'],
     ['Default Tax %', '0', 'Default tax rate percentage (e.g. 0 or 18)'],
     ['Payment Terms (Days)', '7', 'Default days until payment due date'],
+    ['Monthly Revenue Goal', '100000', 'Monthly collected revenue target in primary currency'],
     ['Service Types', SETUP_SERVICE_TYPES.join(', '), 'Editable list of services offered'],
     ['Team Members', 'Nishad', 'Comma-separated list of operators/team members'],
     ['Theme Mode', 'system', 'system, light, or dark'],
